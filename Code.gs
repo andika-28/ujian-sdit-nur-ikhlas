@@ -446,7 +446,8 @@ function handleSubmitExam(body) {
 
   var responseSheet = getOrCreateSheet(responseSheetName, [
     "timestamp", "nama", "kelas", "examId",
-    "pgCorrect", "pgTotal", "pgPercent", "timeSpent", "allAnswersJson"
+    "pgCorrect", "pgTotal", "pgPercent", "timeSpent", "allAnswersJson",
+    "isianScore", "jawabanIsian", "jawabanUraian"
   ]);
 
   // Cek duplikat: siswa yang sama sudah mengumpulkan ujian ini
@@ -479,6 +480,13 @@ function handleSubmitExam(body) {
   var now = new Date();
   var timestamp = Utilities.formatDate(now, TIMEZONE, "yyyy-MM-dd HH:mm:ss");
 
+  // Format jawaban Isian & Uraian agar mudah dibaca di Sheets
+  var isianList = (body.answers && body.answers.isian) ? body.answers.isian : [];
+  var uraianList = (body.answers && body.answers.uraian) ? body.answers.uraian : [];
+  var isianText = isianList.map(function(v, idx) { return (idx + 1) + ". " + (v || "-"); }).join("\n");
+  var uraianText = uraianList.map(function(v, idx) { return (idx + 1) + ". " + (v || "-"); }).join("\n");
+  var isianScoreLabel = score.isianTotal > 0 ? (score.isianCorrect + "/" + score.isianTotal + " (" + score.isianPercent + "%)") : "-";
+
   // Simpan jawaban siswa
   var responseRow = [
     timestamp,
@@ -489,7 +497,10 @@ function handleSubmitExam(body) {
     score.pgTotal,
     score.pgPercent,
     body.timeSpent || 0,
-    JSON.stringify(body.answers)
+    JSON.stringify(body.answers),
+    isianScoreLabel,
+    isianText,
+    uraianText
   ];
 
   responseSheet.appendRow(responseRow);
@@ -510,8 +521,12 @@ function handleSubmitExam(body) {
     score: {
       pgCorrect: score.pgCorrect,
       pgTotal: score.pgTotal,
-      pgPercent: score.pgPercent
+      pgPercent: score.pgPercent,
+      isianCorrect: score.isianCorrect,
+      isianTotal: score.isianTotal,
+      isianPercent: score.isianPercent
     },
+    answerKeys: answerKeys,
     duplicate: false
   });
 }
@@ -584,8 +599,6 @@ function gradeExam(studentAnswers, answerKeys) {
   pgTotal = keyPg.length;
 
   for (var i = 0; i < pgTotal; i++) {
-    // Bandingkan indeks jawaban siswa dengan kunci
-    // -1 atau undefined = tidak dijawab
     var studentAns = (i < studentPg.length) ? studentPg[i] : -1;
     var correctAns = keyPg[i];
 
@@ -598,10 +611,45 @@ function gradeExam(studentAnswers, answerKeys) {
 
   var pgPercent = pgTotal > 0 ? Math.round((pgCorrect / pgTotal) * 100) : 0;
 
+  // Auto-grade Isian (hanya yang memiliki kunci jawaban)
+  var isianCorrect = 0;
+  var isianTotal = 0;
+  var studentIsian = (studentAnswers && studentAnswers.isian) ? studentAnswers.isian : [];
+  var keyIsian = (answerKeys && answerKeys.isian) ? answerKeys.isian : [];
+
+  var norm = function(s) {
+    return String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  };
+
+  for (var j = 0; j < keyIsian.length; j++) {
+    var rawKey = String(keyIsian[j] || "").trim();
+    if (!rawKey) continue;
+    isianTotal++;
+
+    var sAns = norm(j < studentIsian.length ? studentIsian[j] : "");
+    if (!sAns) continue;
+
+    // Pisahkan alternatif jawaban dengan "/" atau "|"
+    var variants = rawKey.split(/[\/\|]/).map(norm).filter(Boolean);
+    var matched = false;
+    for (var v = 0; v < variants.length; v++) {
+      if (sAns === variants[v]) {
+        matched = true;
+        break;
+      }
+    }
+    if (matched) isianCorrect++;
+  }
+
+  var isianPercent = isianTotal > 0 ? Math.round((isianCorrect / isianTotal) * 100) : 0;
+
   return {
     pgCorrect: pgCorrect,
     pgTotal: pgTotal,
-    pgPercent: pgPercent
+    pgPercent: pgPercent,
+    isianCorrect: isianCorrect,
+    isianTotal: isianTotal,
+    isianPercent: isianPercent
   };
 }
 

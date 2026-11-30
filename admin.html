@@ -1218,14 +1218,14 @@ function renderPreview(data) {
   let html = '';
 
   if (data.pg.length > 0) {
-    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal)</div>`;
+    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(klik opsi untuk mengubah kunci)</span></div>`;
     data.pg.forEach((q, i) => {
       html += `
         <div class="preview-q">
           <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
           <div class="preview-opts">
             ${q.options.map((opt, j) => `
-              <div class="preview-opt ${j === q.answer ? 'correct' : ''}">
+              <div class="preview-opt ${j === q.answer ? 'correct' : ''}" style="cursor:pointer;" onclick="setPgKey(${i}, ${j})">
                 ${letters[j]}. ${escapeHtml(opt)} ${j === q.answer ? '✅' : ''}
               </div>
             `).join('')}
@@ -1236,30 +1236,43 @@ function renderPreview(data) {
   }
 
   if (data.isian.length > 0) {
-    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal)</div>`;
+    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa isi/edit kunci jawaban langsung)</span></div>`;
     data.isian.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
-          ${q.answer ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(q.answer)}</div>` : '<span style="font-size:12px; color:var(--text-muted);">Tanpa kunci otomatis</span>'}
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div style="margin-top:8px;">
+            <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci Jawaban Isian ${i + 1} (pisahkan alternatif dengan <code>/</code>, misal: <code>3 / tiga</code>):</label>
+            <input type="text" value="${escapeHtml(q.answer || '')}" placeholder="Ketik kunci jawaban isian di sini..." oninput="parsedExamData.isian[${i}].answer = this.value">
+          </div>
         </div>
       `;
     });
   }
 
   if (data.uraian.length > 0) {
-    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal)</div>`;
+    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa isi/edit kunci jawaban langsung)</span></div>`;
     data.uraian.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
-          ${q.answer ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(q.answer)}</div>` : '<span style="font-size:12px; color:var(--text-muted);">Dinilai manual oleh guru</span>'}
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div style="margin-top:8px;">
+            <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci / Pedoman Jawaban Uraian ${i + 1}:</label>
+            <textarea rows="2" placeholder="Ketik kunci jawaban uraian di sini..." style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit; font-size:13px;" oninput="parsedExamData.uraian[${i}].answer = this.value">${escapeHtml(q.answer || '')}</textarea>
+          </div>
         </div>
       `;
     });
   }
 
   document.getElementById('previewContent').innerHTML = html;
+}
+
+function setPgKey(qIdx, optIdx) {
+  if (!parsedExamData || !parsedExamData.pg[qIdx]) return;
+  parsedExamData.pg[qIdx].answer = optIdx;
+  parsedExamData.pg[qIdx].hasKey = true;
+  renderPreview(parsedExamData);
 }
 
 // ===== PUBLISH EXAM =====
