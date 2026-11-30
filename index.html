@@ -197,7 +197,18 @@ input,textarea,button,select{font-family:inherit;font-size:inherit}
   <div class="container" style="padding-top:28px">
     <div class="card fade-in" id="identityCard">
       <h3 style="font-size:1rem;margin-bottom:4px" id="idSubject"></h3>
-      <p style="font-size:.82rem;color:var(--muted);margin-bottom:20px" id="idMeta"></p>
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:14px" id="idMeta"></p>
+
+      <div style="background:#f0faf6;border:1.5px solid #ccebd9;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:.84rem;color:#095843;">
+        <div style="font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px;">📋 Teknis Pengerjaan Ujian</div>
+        <div style="line-height:1.6;">
+          1. Berdoalah sebelum mulai mengerjakan soal.<br>
+          2. Bacalah setiap soal dan perintah bagian dengan teliti.<br>
+          3. Kerjakan soal yang paling mudah terlebih dahulu.<br>
+          4. Periksa kembali seluruh jawaban sebelum menekan tombol <strong>Kumpulkan</strong>.
+        </div>
+      </div>
+
       <div class="form-group">
         <label for="inputNama">Nama Lengkap</label>
         <input id="inputNama" type="text" placeholder="Contoh: Ahmad Fauzan" autocomplete="name">
@@ -522,11 +533,21 @@ function initExamScreen() {
 
 function renderQuestions(q) {
   const container = document.getElementById('examQuestions');
+  const inst = q.instructions || {};
   let html = '';
+
+  if (inst.general) {
+    html += `<div class="card" style="background:#f0faf6;border-color:#ccebd9;margin-bottom:16px;">
+      <div style="font-weight:700;font-size:.9rem;color:#095843;margin-bottom:6px;">📋 Teknis Pengerjaan Ujian</div>
+      <div style="font-size:.84rem;color:#1e293b;white-space:pre-line;line-height:1.6;">${esc(inst.general)}</div>
+    </div>`;
+  }
 
   // PG
   if (q.pg && q.pg.length) {
-    html += `<div class="q-section-title">📋 Bagian I — Pilihan Ganda (${q.pg.length} soal)</div>`;
+    const pgCmd = inst.pg || 'Berilah tanda pada salah satu huruf a, b, c, atau d pada jawaban yang paling tepat!';
+    html += `<div class="q-section-title">📋 Bagian I — Pilihan Ganda (${q.pg.length} soal)</div>
+      <p style="font-size:.84rem;color:var(--muted);margin:-6px 0 12px;font-style:italic;">${esc(pgCmd)}</p>`;
     q.pg.forEach((item, i) => {
       const labels = ['A', 'B', 'C', 'D'];
       html += `<div class="q-card fade-in">
@@ -543,10 +564,12 @@ function renderQuestions(q) {
 
   // Isian
   if (q.isian && q.isian.length) {
-    html += `<div class="q-section-title">✏️ Bagian II — Isian Singkat (${q.isian.length} soal)</div>`;
+    const isianCmd = inst.isian || 'Isilah titik-titik di bawah ini dengan jawaban yang benar!';
+    html += `<div class="q-section-title">✏️ Bagian II — Isian (${q.isian.length} soal)</div>
+      <p style="font-size:.84rem;color:var(--muted);margin:-6px 0 12px;font-style:italic;">${esc(isianCmd)}</p>`;
     q.isian.forEach((item, i) => {
       html += `<div class="q-card fade-in">
-        <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        <div class="q-text"><span class="q-num">${item.num}</span><span style="white-space:pre-line;">${esc(item.text)}</span></div>
         <div class="form-group" style="padding-left:40px;margin-bottom:0">
           <input type="text" placeholder="Tulis jawabanmu di sini..." value="${esc(answers.isian[i])}" oninput="answerIsian(${i},this.value)" id="isian-${i}">
         </div>
@@ -556,7 +579,9 @@ function renderQuestions(q) {
 
   // Uraian
   if (q.uraian && q.uraian.length) {
-    html += `<div class="q-section-title">📝 Bagian III — Uraian (${q.uraian.length} soal)</div>`;
+    const uraianCmd = inst.uraian || 'Jawablah pertanyaan-pertanyaan di bawah ini dengan benar dan tepat!';
+    html += `<div class="q-section-title">📝 Bagian III — Uraian (${q.uraian.length} soal)</div>
+      <p style="font-size:.84rem;color:var(--muted);margin:-6px 0 12px;font-style:italic;">${esc(uraianCmd)}</p>`;
     q.uraian.forEach((item, i) => {
       html += `<div class="q-card fade-in">
         <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>

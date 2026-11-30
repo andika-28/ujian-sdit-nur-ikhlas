@@ -552,17 +552,43 @@
         </div>
       </div>
 
-      <!-- Preview & Schedule (shown after DOCX parsed) -->
+      <!-- Preview & Schedule (shown after DOCX parsed or when editing) -->
       <div id="previewCard" class="card hidden">
         <div class="card-title">
-          <span>2. Preview Hasil Baca Soal</span>
-          <button class="btn btn-outline btn-sm" onclick="clearParsed()">🔄 Ganti File</button>
+          <span id="previewCardTitle">2. Preview & Edit Soal</span>
+          <button class="btn btn-outline btn-sm" onclick="clearParsed()">🔄 Reset / Ganti File</button>
         </div>
 
         <div class="summary-pills" id="summaryPills"></div>
         <div id="parseWarnings" class="tip-box hidden" style="margin-bottom:16px;"></div>
 
-        <div id="previewContent" style="max-height: 460px; overflow-y: auto; padding-right: 6px;"></div>
+        <!-- Teknis Pengerjaan & Perintah Seksi -->
+        <div style="background:var(--primary-bg); border:1px solid #ccebd9; border-radius:12px; padding:16px; margin-bottom:18px;">
+          <div style="font-weight:700; font-size:14px; color:var(--primary-dark); margin-bottom:10px;">📋 Teknis Pengerjaan & Perintah Setiap Bagian</div>
+          <div style="margin-bottom:10px;">
+            <label class="field-label" for="instGeneral">Teknis Pengerjaan Ujian (tampil sebelum siswa mulai)</label>
+            <textarea id="instGeneral" rows="3" style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit; font-size:13px; background:#fff;">1. Berdoalah sebelum mulai mengerjakan soal.
+2. Bacalah setiap soal dan perintah bagian dengan teliti.
+3. Kerjakan soal yang paling mudah terlebih dahulu.
+4. Periksa kembali seluruh jawaban sebelum menekan tombol Kumpulkan.</textarea>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="instPg">Perintah Bagian I (Pilihan Ganda)</label>
+              <input type="text" id="instPg" value="Berilah tanda pada salah satu huruf a, b, c, atau d pada jawaban yang paling tepat!" style="background:#fff;">
+            </div>
+            <div>
+              <label class="field-label" for="instIsian">Perintah Bagian II (Isian)</label>
+              <input type="text" id="instIsian" value="Isilah titik-titik di bawah ini dengan jawaban yang benar!" style="background:#fff;">
+            </div>
+            <div>
+              <label class="field-label" for="instUraian">Perintah Bagian III (Uraian)</label>
+              <input type="text" id="instUraian" value="Jawablah pertanyaan-pertanyaan di bawah ini dengan benar dan tepat!" style="background:#fff;">
+            </div>
+          </div>
+        </div>
+
+        <div id="previewContent" style="max-height: 520px; overflow-y: auto; padding-right: 6px;"></div>
       </div>
 
       <div id="schedulePublishCard" class="card hidden">
@@ -656,14 +682,15 @@
                 <th>Nama Siswa</th>
                 <th>Kelas</th>
                 <th>Waktu Submit</th>
-                <th>PG</th>
-                <th>Isian (Sistem)</th>
+                <th>PG (Otomatis)</th>
+                <th>Nilai Isian</th>
+                <th>Nilai Uraian</th>
                 <th>Nilai Akhir</th>
                 <th>Aksi</th>
               </tr>
             </thead>
             <tbody id="koreksiTableBody">
-              <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas untuk melihat jawaban siswa.</td></tr>
+              <tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas untuk melihat jawaban siswa.</td></tr>
             </tbody>
           </table>
         </div>
@@ -727,6 +754,20 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- MODAL TINJAU SOAL -->
+<div id="tinjauModalOverlay" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2500;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);" onclick="if(event.target===this) closeTinjauModal()">
+  <div style="background:#fff;border-radius:18px;max-width:780px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden;">
+    <div style="padding:18px 24px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <h2 id="tinjauTitle" style="font-size:17px;font-weight:700;">Tinjau Soal</h2>
+        <div id="tinjauMeta" style="font-size:12px;opacity:.88;"></div>
+      </div>
+      <button class="topbar-btn" onclick="closeTinjauModal()">✖ Tutup</button>
+    </div>
+    <div id="tinjauBody" style="padding:22px 24px;overflow-y:auto;flex:1;"></div>
+  </div>
 </div>
 
 <script>
@@ -1274,15 +1315,19 @@ function renderPreview(data) {
   let html = '';
 
   if (data.pg.length > 0) {
-    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(klik opsi untuk mengubah kunci)</span></div>`;
+    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit teks soal, opsi, & klik opsi untuk kunci)</span></div>`;
     data.pg.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
+            <strong style="padding-top:8px;">${i + 1}.</strong>
+            <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.pg[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
+          </div>
           <div class="preview-opts">
             ${q.options.map((opt, j) => `
-              <div class="preview-opt ${j === q.answer ? 'correct' : ''}" style="cursor:pointer;" onclick="setPgKey(${i}, ${j})">
-                ${letters[j]}. ${escapeHtml(opt)} ${j === q.answer ? '✅' : ''}
+              <div class="preview-opt ${j === q.answer ? 'correct' : ''}" style="display:flex;align-items:center;gap:6px;">
+                <button type="button" onclick="setPgKey(${i}, ${j})" title="Jadikan kunci jawaban" style="border:none;background:${j === q.answer ? 'var(--success)' : '#e2e8f0'};color:${j === q.answer ? '#fff' : 'var(--text)'};border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700;cursor:pointer;">${letters[j].toUpperCase()} ${j === q.answer ? '✓' : ''}</button>
+                <input type="text" value="${escapeHtml(opt)}" style="flex:1;padding:5px 8px;font-size:13px;" oninput="parsedExamData.pg[${i}].options[${j}] = this.value">
               </div>
             `).join('')}
           </div>
@@ -1292,13 +1337,16 @@ function renderPreview(data) {
   }
 
   if (data.isian.length > 0) {
-    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa isi/edit kunci jawaban langsung)</span></div>`;
+    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal & kunci jawaban)</span></div>`;
     data.isian.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div style="display:flex;gap:8px;align-items:flex-start;">
+            <strong style="padding-top:8px;">${i + 1}.</strong>
+            <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.isian[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
+          </div>
           <div style="margin-top:8px;">
-            <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci Jawaban Isian ${i + 1} (pisahkan alternatif dengan <code>/</code>, misal: <code>3 / tiga</code>):</label>
+            <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci Jawaban Isian ${i + 1}:</label>
             <input type="text" value="${escapeHtml(q.answer || '')}" placeholder="Ketik kunci jawaban isian di sini..." oninput="parsedExamData.isian[${i}].answer = this.value">
           </div>
         </div>
@@ -1307,11 +1355,14 @@ function renderPreview(data) {
   }
 
   if (data.uraian.length > 0) {
-    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa isi/edit kunci jawaban langsung)</span></div>`;
+    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal & kunci jawaban)</span></div>`;
     data.uraian.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div style="display:flex;gap:8px;align-items:flex-start;">
+            <strong style="padding-top:8px;">${i + 1}.</strong>
+            <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.uraian[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
+          </div>
           <div style="margin-top:8px;">
             <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci / Pedoman Jawaban Uraian ${i + 1}:</label>
             <textarea rows="2" placeholder="Ketik kunci jawaban uraian di sini..." style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit; font-size:13px;" oninput="parsedExamData.uraian[${i}].answer = this.value">${escapeHtml(q.answer || '')}</textarea>
@@ -1379,6 +1430,12 @@ async function publishExam() {
     startTime,
     endTime,
     questions: {
+      instructions: {
+        general: document.getElementById('instGeneral').value.trim(),
+        pg: document.getElementById('instPg').value.trim(),
+        isian: document.getElementById('instIsian').value.trim(),
+        uraian: document.getElementById('instUraian').value.trim()
+      },
       pg: parsedExamData.pg.map(q => ({ num: q.num, text: q.text, options: q.options, answer: q.answer })),
       isian: parsedExamData.isian.map(q => ({ num: q.num, text: q.text, answer: q.answer })),
       uraian: parsedExamData.uraian.map(q => ({ num: q.num, text: q.text, answer: q.answer }))
@@ -1445,7 +1502,9 @@ async function loadSchedule() {
           <td>${escapeHtml(item.duration)} mnt</td>
           <td>${escapeHtml(item.totalQuestions)} soal</td>
           <td>${badge}</td>
-          <td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="tinjauExam('${escapeHtml(item.id)}')">👁️ Tinjau</button>
+            <button class="btn btn-outline btn-sm" onclick="editExam('${escapeHtml(item.id)}')">✏️ Edit</button>
             <button class="btn btn-danger btn-sm" onclick="deleteExam('${escapeHtml(item.id)}', '${escapeHtml(item.subject)}')">🗑️ Hapus</button>
           </td>
         </tr>
@@ -1453,6 +1512,152 @@ async function loadSchedule() {
     }).join('');
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--danger); padding:24px;">❌ ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function fetchExamAdmin(id) {
+  const apiUrl = getApiUrl();
+  const password = sessionStorage.getItem(SESSION_PASS_KEY);
+  const res = await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'getExamAdmin', password, id })
+  });
+  const data = await res.json();
+  if (!data.success) throw new Error(data.error || 'Gagal memuat detail soal');
+  return data.exam;
+}
+
+function closeTinjauModal() {
+  document.getElementById('tinjauModalOverlay').classList.add('hidden');
+}
+
+async function tinjauExam(id) {
+  showToast('Memuat pratinjau soal...', 'warning');
+  try {
+    const exam = await fetchExamAdmin(id);
+    const q = exam.questions || {};
+    const keys = exam.answerKeys || {};
+    const inst = q.instructions || {};
+    const letters = ['a', 'b', 'c', 'd'];
+
+    document.getElementById('tinjauTitle').textContent = `👁️ Tinjau Soal: ${exam.subject} (Kelas ${exam.kelas})`;
+    document.getElementById('tinjauMeta').textContent = `📅 ${exam.date} · 🕐 ${exam.startTime}–${exam.endTime} · ⏱ ${exam.duration} menit · ${exam.totalQuestions} soal`;
+
+    let html = '';
+    if (inst.general) {
+      html += `<div style="background:var(--primary-bg);border:1px solid #ccebd9;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px;">
+        <strong style="color:var(--primary-dark);">📋 Teknis Pengerjaan:</strong>
+        <div style="white-space:pre-line;margin-top:4px;">${escapeHtml(inst.general)}</div>
+      </div>`;
+    }
+
+    if (q.pg && q.pg.length) {
+      html += `<div class="preview-section-title">I. Pilihan Ganda (${q.pg.length} soal)</div>`;
+      if (inst.pg) html += `<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;font-style:italic;">${escapeHtml(inst.pg)}</p>`;
+      q.pg.forEach((item, i) => {
+        const kIdx = keys.pg && keys.pg[i] !== undefined ? Number(keys.pg[i]) : Number(item.answer || 0);
+        html += `<div class="preview-q">
+          <div class="preview-q-title">${i + 1}. ${escapeHtml(item.text)}</div>
+          <div class="preview-opts">
+            ${(item.options || []).map((opt, j) => `<div class="preview-opt ${j === kIdx ? 'correct' : ''}">${letters[j]}. ${escapeHtml(opt)} ${j === kIdx ? '✅' : ''}</div>`).join('')}
+          </div>
+        </div>`;
+      });
+    }
+
+    if (q.isian && q.isian.length) {
+      html += `<div class="preview-section-title">II. Isian (${q.isian.length} soal)</div>`;
+      if (inst.isian) html += `<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;font-style:italic;">${escapeHtml(inst.isian)}</p>`;
+      q.isian.forEach((item, i) => {
+        const kVal = (keys.isian && keys.isian[i]) || item.answer || '';
+        html += `<div class="preview-q">
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${kVal ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(kVal)}</div>` : ''}
+        </div>`;
+      });
+    }
+
+    if (q.uraian && q.uraian.length) {
+      html += `<div class="preview-section-title">III. Uraian (${q.uraian.length} soal)</div>`;
+      if (inst.uraian) html += `<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;font-style:italic;">${escapeHtml(inst.uraian)}</p>`;
+      q.uraian.forEach((item, i) => {
+        const kVal = (keys.uraian && keys.uraian[i]) || item.answer || '';
+        html += `<div class="preview-q">
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${kVal ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(kVal)}</div>` : ''}
+        </div>`;
+      });
+    }
+
+    document.getElementById('tinjauBody').innerHTML = html;
+    document.getElementById('tinjauModalOverlay').classList.remove('hidden');
+  } catch (err) {
+    showToast('Gagal meninjau soal: ' + err.message, 'error');
+  }
+}
+
+async function editExam(id) {
+  showToast('Memuat soal untuk diedit...', 'warning');
+  try {
+    const exam = await fetchExamAdmin(id);
+    const q = exam.questions || {};
+    const keys = exam.answerKeys || {};
+    const inst = q.instructions || {};
+
+    // Set Mapel
+    const sel = document.getElementById('selectMapel');
+    const optExists = [...sel.options].some(o => o.value === exam.subject);
+    if (optExists) {
+      sel.value = exam.subject;
+      document.getElementById('customMapelWrap').classList.add('hidden');
+    } else {
+      sel.value = '__other__';
+      document.getElementById('customMapelWrap').classList.remove('hidden');
+      document.getElementById('customMapel').value = exam.subject;
+    }
+
+    document.getElementById('inputKelas').value = exam.kelas || '3';
+    document.getElementById('schedDate').value = exam.date || '';
+    document.getElementById('schedStart').value = exam.startTime || '08:00';
+    document.getElementById('schedEnd').value = exam.endTime || '09:30';
+    document.getElementById('schedDuration').value = exam.duration || 60;
+
+    if (inst.general) document.getElementById('instGeneral').value = inst.general;
+    if (inst.pg) document.getElementById('instPg').value = inst.pg;
+    if (inst.isian) document.getElementById('instIsian').value = inst.isian;
+    if (inst.uraian) document.getElementById('instUraian').value = inst.uraian;
+
+    parsedExamData = {
+      pg: (q.pg || []).map((item, i) => ({
+        num: item.num || i + 1,
+        text: item.text || '',
+        options: item.options || ['-', '-', '-', '-'],
+        answer: keys.pg && keys.pg[i] !== undefined ? Number(keys.pg[i]) : Number(item.answer || 0),
+        hasKey: true
+      })),
+      isian: (q.isian || []).map((item, i) => ({
+        num: item.num || i + 1,
+        text: item.text || '',
+        answer: (keys.isian && keys.isian[i]) || item.answer || ''
+      })),
+      uraian: (q.uraian || []).map((item, i) => ({
+        num: item.num || i + 1,
+        text: item.text || '',
+        answer: (keys.uraian && keys.uraian[i]) || item.answer || ''
+      }))
+    };
+
+    switchTab('upload');
+    renderPreview(parsedExamData);
+    document.getElementById('previewCardTitle').textContent = `2. Edit Soal: ${exam.subject}`;
+    document.getElementById('btnPublish').textContent = '💾 Simpan Perubahan Ujian';
+    document.getElementById('previewCard').classList.remove('hidden');
+    document.getElementById('schedulePublishCard').classList.remove('hidden');
+    document.getElementById('previewCard').scrollIntoView({ behavior: 'smooth' });
+    showToast(`Mode Edit aktif untuk ${exam.subject}`);
+  } catch (err) {
+    showToast('Gagal memuat soal: ' + err.message, 'error');
   }
 }
 
@@ -1539,14 +1744,14 @@ async function loadSubmissions() {
   closeKoreksiDetail();
 
   if (!examId) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas.</td></tr>';
     badge.classList.add('hidden');
     return;
   }
 
   const apiUrl = getApiUrl();
   const password = sessionStorage.getItem(SESSION_PASS_KEY);
-  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:24px;">⏳ Memuat jawaban siswa...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:24px;">⏳ Memuat jawaban siswa...</td></tr>';
 
   try {
     const res = await fetch(apiUrl, {
@@ -1563,7 +1768,7 @@ async function loadSubmissions() {
     badge.classList.remove('hidden');
 
     if (subs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Belum ada siswa yang mengumpulkan ujian ini.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:28px;">Belum ada siswa yang mengumpulkan ujian ini.</td></tr>';
       return;
     }
 
@@ -1573,13 +1778,17 @@ async function loadSubmissions() {
         ? `<span class="badge-status badge-open">${escapeHtml(s.nilaiAkhir)}</span>`
         : `<span class="badge-status badge-locked">Belum dinilai</span>`;
 
+      const isianVal = s.manualIsianScore !== '' ? escapeHtml(s.manualIsianScore) : '<span style="color:var(--text-muted);">-</span>';
+      const uraianVal = s.manualUraianScore !== '' ? escapeHtml(s.manualUraianScore) : '<span style="color:var(--text-muted);">-</span>';
+
       return `
         <tr>
           <td><strong>${escapeHtml(s.nama)}</strong></td>
           <td>${escapeHtml(s.kelas)}</td>
           <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(s.timestamp)}</td>
           <td><strong>${s.pgCorrect}/${s.pgTotal}</strong> (${s.pgPercent}%)</td>
-          <td>${escapeHtml(s.isianScore || '-')}</td>
+          <td>${isianVal}</td>
+          <td>${uraianVal}</td>
           <td>${finalBadge}</td>
           <td>
             <button class="btn btn-primary btn-sm" onclick="openKoreksiDetail(${idx})">✏️ Koreksi</button>
@@ -1588,7 +1797,7 @@ async function loadSubmissions() {
       `;
     }).join('');
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger); padding:24px;">❌ ${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--danger); padding:24px;">❌ ${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
@@ -1607,8 +1816,8 @@ function openKoreksiDetail(idx) {
 
   let html = `
     <div class="summary-pills">
-      <span class="pill">📋 PG: ${s.pgCorrect}/${s.pgTotal} (${s.pgPercent}%)</span>
-      <span class="pill">✍️ Isian Sistem: ${escapeHtml(s.isianScore || '-')}</span>
+      <span class="pill">📋 PG (Otomatis): ${s.pgCorrect}/${s.pgTotal} (${s.pgPercent}%)</span>
+      <span class="pill warn">✍️ Isian & Uraian: Periksa Manual Guru</span>
       <span class="pill">⏱️ Waktu: ${Math.floor((s.timeSpent || 0) / 60)} mnt ${(s.timeSpent || 0) % 60} dtk</span>
     </div>
   `;

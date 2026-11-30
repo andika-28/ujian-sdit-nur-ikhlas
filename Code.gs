@@ -128,6 +128,9 @@ function doPost(e) {
       case "saveGrade":
         return handleSaveGrade(body);
 
+      case "getExamAdmin":
+        return handleGetExamAdmin(body);
+
       default:
         return jsonResponse({ success: false, error: "Action tidak dikenali: " + action });
     }
@@ -244,6 +247,7 @@ function handleGetExam(examId) {
 
   // Hapus kunci jawaban dari soal yang dikirim ke siswa
   var cleanQuestions = {
+    instructions: questions.instructions || null,
     pg: [],
     isian: [],
     uraian: []
@@ -287,7 +291,7 @@ function handleGetExam(examId) {
       subject: String(examRow[1]),
       kelas: String(examRow[2]),
       duration: Number(examRow[6]),
-      endTime: String(examRow[5]),
+      endTime: formatSheetTime(examRow[5]),
       questions: cleanQuestions
     }
   });
@@ -545,6 +549,54 @@ function handleSubmitExam(body) {
  * Menghapus ujian dari Schedule berdasarkan ID.
  * Memerlukan password admin.
  */
+function handleGetExamAdmin(body) {
+  var config = getConfig();
+  if (body.password !== config.adminPassword) {
+    return jsonResponse({ success: false, error: "Password admin salah" });
+  }
+  if (!body.id) {
+    return jsonResponse({ success: false, error: "Field 'id' diperlukan" });
+  }
+
+  var sheet = getOrCreateSheet("Schedule", [
+    "id", "subject", "kelas", "date", "startTime", "endTime",
+    "duration", "totalQuestions", "questionsJson", "answersJson"
+  ]);
+  var data = sheet.getDataRange().getValues();
+  var examRow = null;
+
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === body.id) {
+      examRow = data[i];
+      break;
+    }
+  }
+  if (!examRow) {
+    return jsonResponse({ success: false, error: "Ujian tidak ditemukan: " + body.id });
+  }
+
+  var questions = {};
+  var answerKeys = {};
+  try { questions = JSON.parse(examRow[8]); } catch (e) {}
+  try { answerKeys = JSON.parse(examRow[9]); } catch (e) {}
+
+  return jsonResponse({
+    success: true,
+    exam: {
+      id: String(examRow[0]),
+      subject: String(examRow[1]),
+      kelas: String(examRow[2]),
+      date: formatSheetDate(examRow[3]),
+      startTime: formatSheetTime(examRow[4]),
+      endTime: formatSheetTime(examRow[5]),
+      duration: Number(examRow[6]),
+      totalQuestions: Number(examRow[7]),
+      questions: questions,
+      answerKeys: answerKeys
+    }
+  });
+}
+
 function handleDeleteExam(body) {
   // Validasi password admin
   var config = getConfig();
