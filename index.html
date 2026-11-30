@@ -384,14 +384,23 @@ function renderSchedule(exams) {
 function startCountdown(idx, dateStr, startTime) {
   const el = document.getElementById('cd-' + idx);
   if (!el) return;
-  const target = new Date(dateStr + 'T' + startTime).getTime();
+  const cleanDate = String(dateStr || '').trim().slice(0, 10);
+  const cleanTime = String(startTime || '00:00').trim().slice(0, 5);
+  const target = new Date(`${cleanDate}T${cleanTime}:00`).getTime();
+  if (isNaN(target)) {
+    el.textContent = `Dibuka: ${cleanDate} pukul ${cleanTime}`;
+    return;
+  }
   const update = () => {
     const diff = target - Date.now();
     if (diff <= 0) { el.textContent = 'Segera dibuka...'; loadSchedule(); return; }
-    const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+    const days = Math.floor(diff / 86400000);
+    const h = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
     const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
     const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-    el.textContent = `Dibuka dalam: ${h}:${m}:${s}`;
+    el.textContent = days > 0
+      ? `Dibuka dalam: ${days} hari ${h}:${m}:${s}`
+      : `Dibuka dalam: ${h}:${m}:${s}`;
   };
   update();
   countdownIntervals.push(setInterval(update, 1000));

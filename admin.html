@@ -986,10 +986,21 @@ function clearParsed() {
 
 // ===== ROBUST DOCX EXAM PARSER =====
 function parseExamText(rawText) {
-  const lines = rawText
+  // Pra-proses: pecah opsi 2 kolom dalam 1 baris (misal "a. 119   c. 901" -> 2 baris)
+  const rawLines = rawText
     .split(/\r?\n/)
-    .map(l => l.replace(/\u00a0/g, ' ').trim())
+    .map(l => l.replace(/\u00a0/g, ' ').replace(/\t+/g, '   ').trim())
     .filter(l => l.length > 0);
+
+  const lines = [];
+  for (const l of rawLines) {
+    // Jika ada opsi b./c./d. di tengah baris setelah spasi >= 2, pecah jadi baris baru
+    const parts = l.split(/\s{2,}(?=[b-dB-D]\s*[\.\)]\s*)/);
+    for (const p of parts) {
+      const t = p.trim();
+      if (t) lines.push(t);
+    }
+  }
 
   const pg = [];
   const isian = [];
@@ -1000,11 +1011,27 @@ function parseExamText(rawText) {
 
   let mode = 'header'; // header | pg | isian | uraian | ans_menu | ans_pg | ans_isian | ans_uraian
   let currentPg = null;
+  let pgAnsSeq = 1;
+  let isianAnsSeq = 1;
 
-  const isAnswerHeader = l => /^(?:\*|\s)*(?:KUNCI\s+JAWABAN|JAWABAN|KUNCI)(?:\*|\s|:)*$/i.test(l);
-  const isPgHeader = l => /^(?:I\.?\s+|BAGIAN\s+I|PILIHAN\s+GANDA)/i.test(l) || /pilihan\s+ganda/i.test(l);
-  const isIsianHeader = l => /^(?:II\.?\s+|BAGIAN\s+II|ISIAN)/i.test(l) || /^isian\b/i.test(l);
-  const isUraianHeader = l => /^(?:III\.?\s+|BAGIAN\s+III|URAIAN|ESSAY)/i.test(l) || /^(?:uraian|essay)\b/i.test(l);
+  const isAnswerHeader = l => l.length <= 50 && /^(?:KUNCI\s*JAWABAN|JAWABAN|KUNCI)(?:\s+[A-Z0-9\s\-]+)?\s*:?$/i.test(l);
+  const isPgHeader = l => /^(?:I\.?\s+|BAGIAN\s+I|PILIHAN\s+GANDA)/i.test(l) || /pilihan\s+ganda|berilah\s+tanda/i.test(l);
+  const isIsianHeader = l => /^(?:II\.?\s+|BAGIAN\s+II|ISIAN)/i.test(l) || /^(?:isian|kerjakan\s+soal)/i.test(l);
+  const isUraianHeader = l => /^(?:III\.?\s+|BAGIAN\s+III|URAIAN|ESSAY)/i.test(l) || /^(?:uraian|essay|jawablah\s+pertanyaan)/i.test(l);
+
+  const finalizePg = (item) => {
+    if (!item) return;
+    const ordered = [];
+    if (item.optMap && Object.keys(item.optMap).length > 0) {
+      ['a', 'b', 'c', 'd'].forEach(k => {
+        if (item.optMap[k] !== undefined) ordered.push(item.optMap[k]);
+      });
+      // Tambahkan sisa jika ada
+      item.options.forEach(o => { if (!ordered.includes(o)) ordered.push(o); });
+      item.options = ordered;
+    }
+    pg.push(item);
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -1012,7 +1039,7 @@ function parseExamText(rawText) {
 
     // Deteksi masuk bagian kunci jawaban
     if (isAnswerHeader(cleanLine)) {
-      if (currentPg) { pg.push(currentPg); currentPg = null; }
+      if (currentPg) { finalizePg(currentPg); currentPg = null; }
       mode = 'ans_menu';
       continue;
     }
@@ -1024,7 +1051,7 @@ function parseExamText(rawText) {
       if (/^uraian|^essay/i.test(cleanLine)) { mode = 'ans_uraian'; continue; }
 
       if (mode === 'ans_pg' || mode === 'ans_menu') {
-        // Tangkap pasangan "1. a   6. a   11. a" pada satu atau banyak baris
+        // Tangkap pasangan "1. a   6. a   11. a"
         const matches = [...cleanLine.matchAll(/(\d+)\s*[\.\)]\s*([a-dA-D])\b/g)];
         if (matches.length > 0) {
           mode = 'ans_pg';
@@ -1035,12 +1062,27 @@ function parseExamText(rawText) {
           });
           continue;
         }
+        // Tangkap huruf tunggal "D" atau "a." tanpa nomor (urutan otomatis)
+        const single = cleanLine.match(/^([a-dA-D])\.?$/);
+        if (single) {
+          mode = 'ans_pg';
+          const idx = 'abcd'.indexOf(single[1].toLowerCase());
+          if (idx >= 0) pgAnswers[pgAnsSeq++] = idx;
+          continue;
+        }
       }
 
       if (mode === 'ans_isian') {
         const m = cleanLine.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
         if (m) {
-          isianAnswers[parseInt(m[1], 10)] = m[2].trim();
+          const n = parseInt(m[1], 10);
+          isianAnswers[n] = m[2].trim();
+          isianAnsSeq = n + 1;
+        } else if (Object.keys(isianAnswers).length > 0) {
+          const lastKey = Math.max(...Object.keys(isianAnswers).map(Number));
+          isianAnswers[lastKey] += ' | ' + cleanLine;
+        } else {
+          isianAnswers[isianAnsSeq++] = cleanLine;
         }
         continue;
       }
@@ -1064,7 +1106,7 @@ function parseExamText(rawText) {
       continue;
     }
     if (isIsianHeader(cleanLine) && (mode === 'pg' || mode === 'header')) {
-      if (currentPg) { pg.push(currentPg); currentPg = null; }
+      if (currentPg) { finalizePg(currentPg); currentPg = null; }
       mode = 'isian';
       continue;
     }
@@ -1083,17 +1125,20 @@ function parseExamText(rawText) {
       const optMatch = line.match(/^([a-dA-D])\s*[\.\)]\s*(.+)$/);
 
       if (qMatch && !optMatch) {
-        if (currentPg) pg.push(currentPg);
+        if (currentPg) finalizePg(currentPg);
         currentPg = {
           num: parseInt(qMatch[1], 10),
           text: qMatch[2].trim(),
           options: [],
+          optMap: {},
           answer: 0
         };
       } else if (optMatch && currentPg) {
-        currentPg.options.push(optMatch[2].trim());
+        const letter = optMatch[1].toLowerCase();
+        const val = optMatch[2].trim();
+        currentPg.optMap[letter] = val;
+        currentPg.options.push(val);
       } else if (currentPg && currentPg.options.length === 0) {
-        // Sambungan teks pertanyaan
         currentPg.text += ' ' + line;
       }
     }
@@ -1107,7 +1152,7 @@ function parseExamText(rawText) {
           answer: ''
         });
       } else if (isian.length > 0 && !/^jawab/i.test(line)) {
-        isian[isian.length - 1].text += ' ' + line.replace(/_{3,}/g, '......');
+        isian[isian.length - 1].text += '\n' + line.replace(/_{3,}/g, '......');
       }
     }
     // Parse soal Uraian
@@ -1126,7 +1171,7 @@ function parseExamText(rawText) {
     }
   }
 
-  if (currentPg) pg.push(currentPg);
+  if (currentPg) finalizePg(currentPg);
 
   // Pasangkan kunci jawaban
   pg.forEach((q, idx) => {

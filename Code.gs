@@ -156,19 +156,23 @@ function handleGetSchedule() {
     // Lewati baris kosong
     if (!row[0]) continue;
 
+    var dateStr = formatSheetDate(row[3]);
+    var startStr = formatSheetTime(row[4]);
+    var endStr = formatSheetTime(row[5]);
+
     var status = getExamStatus(
-      String(row[3]),  // date
-      String(row[4]),  // startTime
-      String(row[5])   // endTime
+      dateStr,
+      startStr,
+      endStr
     );
 
     schedule.push({
       id: String(row[0]),
       subject: String(row[1]),
       kelas: String(row[2]),
-      date: String(row[3]),
-      startTime: String(row[4]),
-      endTime: String(row[5]),
+      date: dateStr,
+      startTime: startStr,
+      endTime: endStr,
       duration: Number(row[6]),
       totalQuestions: Number(row[7]),
       status: status
@@ -211,9 +215,9 @@ function handleGetExam(examId) {
 
   // Cek status ujian
   var status = getExamStatus(
-    String(examRow[3]),
-    String(examRow[4]),
-    String(examRow[5])
+    formatSheetDate(examRow[3]),
+    formatSheetTime(examRow[4]),
+    formatSheetTime(examRow[5])
   );
 
   if (status === "locked") {
@@ -621,6 +625,20 @@ function gradeExam(studentAnswers, answerKeys) {
  * @param {string} endTime   - Waktu selesai format "HH:MM"
  * @returns {string} "locked" | "open" | "closed"
  */
+function formatSheetDate(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, TIMEZONE, "yyyy-MM-dd");
+  }
+  return String(val || "").trim();
+}
+
+function formatSheetTime(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, TIMEZONE, "HH:mm");
+  }
+  return String(val || "").trim();
+}
+
 function getExamStatus(date, startTime, endTime) {
   try {
     // Waktu sekarang di zona WIB
