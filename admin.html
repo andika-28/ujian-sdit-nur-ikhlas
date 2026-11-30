@@ -1111,7 +1111,7 @@ function parseExamText(rawText) {
   let pgAnsSeq = 1;
   let isianAnsSeq = 1;
 
-  const isAnswerHeader = l => l.length <= 50 && /^(?:KUNCI\s*JAWABAN|JAWABAN|KUNCI)(?:\s+[A-Z0-9\s\-]+)?\s*:?$/i.test(l);
+  const isAnswerHeader = l => l.length <= 60 && /^(?:KUNCI\s*JAWABAN|JAWABAN|KUNCI|PEMBAHASAN|PEDOMAN)(?:\s+[A-Z0-9\s\-\.\(\)]+)?\s*:?$/i.test(l);
   const isPgHeader = l => /^(?:I\.?\s+|BAGIAN\s+I|PILIHAN\s+GANDA)/i.test(l) || /pilihan\s+ganda|berilah\s+tanda/i.test(l);
   const isIsianHeader = l => /^(?:II\.?\s+|BAGIAN\s+II|ISIAN)/i.test(l) || /^(?:isian|kerjakan\s+soal)/i.test(l);
   const isUraianHeader = l => /^(?:III\.?\s+|BAGIAN\s+III|URAIAN|ESSAY)/i.test(l) || /^(?:uraian|essay|jawablah\s+pertanyaan)/i.test(l);
@@ -1296,11 +1296,13 @@ function parseExamText(rawText) {
 function renderPreview(data) {
   const pills = document.getElementById('summaryPills');
   const pgWithKey = data.pg.filter(q => q.hasKey).length;
+  const totalSoal = data.pg.length + data.isian.length + data.uraian.length;
   pills.innerHTML = `
-    <span class="pill">📋 ${data.pg.length} Soal Pilihan Ganda</span>
-    <span class="pill">✍️ ${data.isian.length} Soal Isian</span>
-    <span class="pill">📝 ${data.uraian.length} Soal Uraian</span>
-    <span class="pill ${pgWithKey < data.pg.length ? 'warn' : ''}">🔑 ${pgWithKey}/${data.pg.length} Kunci PG Terdeteksi</span>
+    <span class="pill">📊 Total Soal: ${totalSoal}</span>
+    <span class="pill">📋 ${data.pg.length} PG</span>
+    <span class="pill">✍️ ${data.isian.length} Isian</span>
+    <span class="pill">📝 ${data.uraian.length} Uraian</span>
+    <span class="pill ${pgWithKey < data.pg.length ? 'warn' : ''}">🔑 ${pgWithKey}/${data.pg.length} Kunci PG</span>
   `;
 
   const warnBox = document.getElementById('parseWarnings');
