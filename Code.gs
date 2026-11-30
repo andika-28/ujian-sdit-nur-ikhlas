@@ -526,7 +526,6 @@ function handleSubmitExam(body) {
       isianTotal: score.isianTotal,
       isianPercent: score.isianPercent
     },
-    answerKeys: answerKeys,
     duplicate: false
   });
 }

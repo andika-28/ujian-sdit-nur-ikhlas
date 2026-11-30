@@ -715,41 +715,12 @@ async function submitExam() {
     // Cleanup
     cleanup();
 
-    // Show result
+    // Show result (tanpa menampilkan kunci jawaban ke siswa)
     let resultHTML = `<div class="result-card">
       <div class="result-icon">${r.duplicate ? '⚠️' : '🎉'}</div>
-      <h3>${r.duplicate ? 'Jawaban Sudah Dikirim Sebelumnya' : 'Alhamdulillah, Selesai!'}</h3>`;
-
-    if (r.score) {
-      resultHTML += `<div class="result-score">${r.score.pgPercent}%</div>
-        <div class="result-detail">Pilihan Ganda: ${r.score.pgCorrect} benar dari ${r.score.pgTotal} soal</div>`;
-      if (r.score.isianTotal > 0) {
-        resultHTML += `<div class="result-detail" style="margin-top:4px;color:var(--primary);font-weight:600">Isian: ${r.score.isianCorrect} benar dari ${r.score.isianTotal} soal (${r.score.isianPercent}%)</div>`;
-      }
-    }
-
-    if (r.answerKeys) {
-      const kIsian = (r.answerKeys.isian || []).filter(Boolean);
-      const kUraian = (r.answerKeys.uraian || []).filter(Boolean);
-      if (kIsian.length > 0 || kUraian.length > 0) {
-        resultHTML += `<div style="text-align:left;margin-top:16px;max-height:200px;overflow-y:auto;background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.82rem;">`;
-        if (kIsian.length > 0) {
-          resultHTML += `<div style="font-weight:700;color:var(--primary);margin-bottom:4px;">🔑 Kunci Jawaban Isian:</div>`;
-          (r.answerKeys.isian || []).forEach((k, idx) => {
-            if (k) resultHTML += `<div style="margin-bottom:3px;">${idx + 1}. ${esc(k)}</div>`;
-          });
-        }
-        if (kUraian.length > 0) {
-          resultHTML += `<div style="font-weight:700;color:var(--primary);margin-top:8px;margin-bottom:4px;">🔑 Kunci Jawaban Uraian:</div>`;
-          (r.answerKeys.uraian || []).forEach((k, idx) => {
-            if (k) resultHTML += `<div style="margin-bottom:3px;">${idx + 1}. ${esc(k)}</div>`;
-          });
-        }
-        resultHTML += `</div>`;
-      }
-    }
-
-    resultHTML += `<p style="margin-top:14px;font-size:.83rem;color:var(--muted)">Semua jawaban sudah tersimpan untuk diperiksa guru.</p></div>`;
+      <h3>${r.duplicate ? 'Jawaban Sudah Dikirim Sebelumnya' : 'Alhamdulillah, Jawaban Terkirim!'}</h3>
+      <p style="margin-top:12px;font-size:.9rem;color:var(--muted)">Terima kasih <strong>${esc(studentName)}</strong> (Kelas ${esc(studentKelas)}).<br>Jawabanmu sudah diterima dan akan diperiksa oleh guru.</p>
+    </div>`;
 
     showModal('', '', resultHTML, [
       { label: 'Kembali ke Jadwal', cls: 'btn btn-primary btn-sm', action: 'backToSchedule()' }
