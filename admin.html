@@ -731,6 +731,7 @@
 
 <script>
 // ===== CONFIG & STATE =====
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbz2R-tZOqqTTpP3LYORVHxh_KPCMih0ojp39Wi9R-R6t-_A2W_s-nGfJm2YuC-ifrq3WA/exec';
 const STORAGE_API_KEY = 'ujian_api_url';
 const STORAGE_SHEETS_KEY = 'ujian_sheets_url';
 const SESSION_PASS_KEY = 'ujian_admin_pass';
@@ -738,7 +739,7 @@ const SESSION_PASS_KEY = 'ujian_admin_pass';
 let parsedExamData = null;
 
 function getApiUrl() {
-  return localStorage.getItem(STORAGE_API_KEY) || '';
+  return localStorage.getItem(STORAGE_API_KEY) || DEFAULT_API_URL;
 }
 
 function showToast(message, type = 'success') {

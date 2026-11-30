@@ -238,8 +238,9 @@ input,textarea,button,select{font-family:inherit;font-size:inherit}
 
 <script>
 /* ═══════════════ CONFIG ═══════════════ */
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbz2R-tZOqqTTpP3LYORVHxh_KPCMih0ojp39Wi9R-R6t-_A2W_s-nGfJm2YuC-ifrq3WA/exec';
 const CONFIG = {
-  get API_URL() { return localStorage.getItem('ujian_api_url') || ''; }
+  get API_URL() { return localStorage.getItem('ujian_api_url') || DEFAULT_API_URL; }
 };
 
 /* ═══════════════ STATE ═══════════════ */
@@ -257,8 +258,16 @@ let tabSwitchCount = 0;
 
 /* ═══════════════ INIT ═══════════════ */
 document.addEventListener('DOMContentLoaded', () => {
-  const saved = localStorage.getItem('ujian_api_url');
+  const saved = localStorage.getItem('ujian_api_url') || DEFAULT_API_URL;
   if (saved) document.getElementById('apiInput').value = saved;
+
+  // Sembunyikan pengaturan API jika DEFAULT_API_URL sudah tertanam
+  if (DEFAULT_API_URL) {
+    const toggle = document.getElementById('cfgToggle');
+    const panel = document.getElementById('cfgPanel');
+    if (toggle) toggle.style.display = 'none';
+    if (panel) panel.style.display = 'none';
+  }
 
   // Check for in-progress exam to restore
   tryRestoreExam();
