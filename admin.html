@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Admin Guru — Ujian Online SDIT Nur Ikhlas</title>
+<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap');
+
+  :root {
+    --primary: #0e7c5f;
+    --primary-light: #12a67e;
+    --primary-dark: #095843;
+    --primary-bg: #f0faf6;
+    --accent: #d4a017;
+    --accent-bg: #fdf6e3;
+    --danger: #dc3545;
+    --danger-bg: #fdf0f0;
+    --success: #28a745;
+    --success-bg: #eafaf0;
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 14px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0 10px 30px rgba(0,0,0,0.10);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ===== UTILITIES ===== */
+  .hidden { display: none !important; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: #fff; box-shadow: 0 3px 10px rgba(14,124,95,0.25); }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(14,124,95,0.35); }
+  .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+  .btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f5c6cb; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+  input[type="text"], input[type="password"], input[type="url"], input[type="date"], input[type="time"], input[type="number"], select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fafbfc;
+    color: var(--text);
+    transition: border-color 0.2s, background 0.2s;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: #fff;
+  }
+  label.field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  /* ===== TOAST ===== */
+  .toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+  }
+  .toast {
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: var(--shadow-lg);
+    border-left: 4px solid var(--primary);
+    font-size: 14px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.25s ease;
+  }
+  .toast.success { border-left-color: var(--success); }
+  .toast.error { border-left-color: var(--danger); }
+  .toast.warning { border-left-color: var(--accent); }
+  @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* ===== LOGIN SCREEN ===== */
+  .login-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #074a38 0%, #0e7c5f 55%, #12a67e 100%);
+  }
+  .login-card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 36px 32px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+  }
+  .login-logo {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .login-logo .bismillah {
+    font-family: 'Amiri', serif;
+    font-size: 24px;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .login-logo .icon-circle {
+    width: 60px; height: 60px;
+    background: var(--primary-bg);
+    color: var(--primary);
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin-bottom: 10px;
+  }
+  .login-logo h1 { font-size: 20px; font-weight: 800; color: var(--text); }
+  .login-logo p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  .api-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .status-dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .status-dot.online { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .status-dot.offline { background: var(--danger); }
+
+  /* ===== TOP NAVBAR ===== */
+  .topbar {
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .topbar-brand .brand-icon {
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.16);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .topbar-brand h1 { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .topbar-brand span { font-size: 12px; opacity: 0.85; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .topbar-btn {
+    background: rgba(255,255,255,0.14);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.22);
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .topbar-btn:hover { background: rgba(255,255,255,0.25); }
+
+  /* ===== MAIN LAYOUT ===== */
+  .main-container {
+    max-width: 960px;
+    margin: 24px auto 60px;
+    padding: 0 16px;
+  }
+
+  /* ===== TABS ===== */
+  .tabs-nav {
+    display: flex;
+    gap: 8px;
+    background: #fff;
+    padding: 6px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    flex: 1;
+    min-width: 140px;
+    padding: 11px 16px;
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: inherit;
+  }
+  .tab-btn:hover { color: var(--primary); background: var(--primary-bg); }
+  .tab-btn.active { background: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(14,124,95,0.25); }
+
+  /* ===== CARDS & GRID ===== */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  /* ===== DROPZONE ===== */
+  .dropzone {
+    border: 2px dashed #cbd5e1;
+    border-radius: var(--radius);
+    padding: 36px 20px;
+    text-align: center;
+    background: #fafbfc;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 16px;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--primary);
+    background: var(--primary-bg);
+  }
+  .dropzone .dz-icon { font-size: 40px; margin-bottom: 8px; }
+  .dropzone .dz-title { font-weight: 700; font-size: 15px; color: var(--text); }
+  .dropzone .dz-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .file-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 6px 14px;
+    background: var(--primary-bg);
+    color: var(--primary);
+    border-radius: 50px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* ===== PREVIEW SOAL ===== */
+  .summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .pill {
+    padding: 6px 14px;
+    border-radius: 50px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--primary-bg);
+    color: var(--primary);
+    border: 1px solid #ccebd9;
+  }
+  .pill.warn { background: var(--accent-bg); color: #9a6e04; border-color: #f3dc98; }
+
+  .preview-section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 20px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--primary-bg);
+  }
+  .preview-q {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    background: #fafbfc;
+  }
+  .preview-q-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .preview-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; }
+  .preview-opt {
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    border: 1px solid var(--border);
+  }
+  .preview-opt.correct {
+    background: var(--success-bg);
+    border-color: var(--success);
+    color: #166534;
+    font-weight: 600;
+  }
+  .preview-key {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--primary);
+    font-weight: 600;
+    background: var(--primary-bg);
+    padding: 6px 10px;
+    border-radius: 8px;
+    display: inline-block;
+  }
+
+  /* ===== SCHEDULE TABLE ===== */
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: #f8fafc;
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+  }
+  tr:hover td { background: #fafbfc; }
+  .badge-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge-locked { background: var(--accent-bg); color: #9a6e04; }
+  .badge-open { background: var(--success-bg); color: #166534; }
+  .badge-closed { background: #f1f5f9; color: var(--text-muted); }
+
+  /* ===== FORMAT TIP BOX ===== */
+  .tip-box {
+    background: var(--accent-bg);
+    border: 1px solid #f3dc98;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #785403;
+    margin-top: 14px;
+  }
+  .tip-box pre {
+    background: rgba(255,255,255,0.75);
+    padding: 10px;
+    border-radius: 8px;
+    margin-top: 8px;
+    font-size: 12px;
+    overflow-x: auto;
+    color: var(--text);
+  }
+
+  @media (max-width: 640px) {
+    .topbar { padding: 12px 16px; }
+    .card { padding: 18px; }
+    .login-card { padding: 26px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div class="login-wrapper" id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="bismillah">﷽</div>
+      <div class="icon-circle">🧑‍🏫</div>
+      <h1>Panel Admin Guru</h1>
+      <p>Platform Ujian Online — SDIT Nur Ikhlas</p>
+    </div>
+
+    <div style="margin-bottom: 16px;">
+      <label class="field-label" for="loginApiUrl">URL API (Google Apps Script)</label>
+      <div style="display:flex; gap:8px;">
+        <input type="url" id="loginApiUrl" placeholder="https://script.google.com/macros/s/.../exec">
+        <button class="btn btn-outline btn-sm" type="button" onclick="testApiConnection('loginApiUrl', 'loginApiDot', 'loginApiText')">Test</button>
+      </div>
+      <div class="api-status-row">
+        <span class="status-dot" id="loginApiDot"></span>
+        <span id="loginApiText">Belum diuji</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <label class="field-label" for="loginPassword">Password Admin</label>
+      <input type="password" id="loginPassword" placeholder="Masukkan password admin..." onkeydown="if(event.key==='Enter') handleLogin()">
+    </div>
+
+    <button class="btn btn-primary" style="width:100%; padding:13px;" onclick="handleLogin()">
+      🔐 Masuk ke Panel Admin
+    </button>
+  </div>
+</div>
+
+<!-- ==================== DASHBOARD ==================== -->
+<div id="dashboardScreen" class="hidden">
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">📖</div>
+      <div>
+        <h1>Panel Admin SDIT Nur Ikhlas</h1>
+        <span>Kelola Soal, Jadwal & Laporan Ujian</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="topbar-btn" onclick="switchTab('laporan')">📊 Laporan</button>
+      <button class="topbar-btn" onclick="handleLogout()">🚪 Logout</button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Tabs -->
+    <nav class="tabs-nav">
+      <button class="tab-btn active" id="tabBtn-upload" onclick="switchTab('upload')">📤 Upload Soal</button>
+      <button class="tab-btn" id="tabBtn-jadwal" onclick="switchTab('jadwal')">📅 Jadwal Ujian</button>
+      <button class="tab-btn" id="tabBtn-laporan" onclick="switchTab('laporan')">📊 Laporan</button>
+    </nav>
+
+    <!-- TAB 1: UPLOAD SOAL -->
+    <section id="tab-upload">
+      <div class="card">
+        <div class="card-title">
+          <span>1. Pilih Mata Pelajaran & Upload File DOCX</span>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label class="field-label" for="selectMapel">Mata Pelajaran</label>
+            <select id="selectMapel" onchange="toggleCustomMapel()">
+              <option value="Fiqih">Fiqih</option>
+              <option value="Aqidah Akhlak">Aqidah Akhlak</option>
+              <option value="Al-Quran Hadits">Al-Quran Hadits</option>
+              <option value="SKI">SKI</option>
+              <option value="B. Arab">B. Arab</option>
+              <option value="B. Indonesia">B. Indonesia</option>
+              <option value="Matematika">Matematika</option>
+              <option value="IPA">IPA</option>
+              <option value="IPS">IPS</option>
+              <option value="PKN">PKN</option>
+              <option value="B. Inggris">B. Inggris</option>
+              <option value="SBdP">SBdP</option>
+              <option value="PJOK">PJOK</option>
+              <option value="Tahfidz">Tahfidz</option>
+              <option value="__other__">Lainnya (tulis sendiri)...</option>
+            </select>
+          </div>
+
+          <div id="customMapelWrap" class="hidden">
+            <label class="field-label" for="customMapel">Nama Mapel Lainnya</label>
+            <input type="text" id="customMapel" placeholder="Contoh: Prakarya">
+          </div>
+
+          <div>
+            <label class="field-label" for="inputKelas">Kelas</label>
+            <input type="text" id="inputKelas" value="3" placeholder="Contoh: 3 atau 3A, 3B">
+          </div>
+        </div>
+
+        <!-- Dropzone -->
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('docxInput').click()">
+          <input type="file" id="docxInput" accept=".docx" class="hidden" onchange="handleFileSelect(event)">
+          <div class="dz-icon">📄</div>
+          <div class="dz-title">Seret file DOCX ke sini atau klik untuk memilih</div>
+          <div class="dz-sub">Mendukung soal Pilihan Ganda, Isian, Uraian beserta Kunci Jawaban dalam 1 file</div>
+          <div id="selectedFileBadge" class="file-badge hidden"></div>
+        </div>
+
+        <div class="tip-box">
+          <strong>💡 Tips Format File Word (.docx):</strong> Pastikan ada pemisah bagian seperti <code>I. Pilihan Ganda</code>, <code>II. Isian</code>, <code>III. Uraian</code>, dan bagian <code>JAWABAN</code> di bawahnya. Mendukung penomoran otomatis Word maupun ketikan manual.
+        </div>
+
+        <div style="margin-top:14px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="togglePasteBox()">📋 Atau Paste Teks Soal Secara Langsung</button>
+          <div id="pasteBoxWrap" class="hidden" style="margin-top:10px;">
+            <textarea id="pasteTextInput" rows="7" placeholder="Tempel (paste) teks soal & kunci jawaban di sini jika file .docx gagal terbaca..." style="width:100%; padding:12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit; font-size:13px;"></textarea>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="parseFromPastedText()">🔍 Proses Teks Soal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview & Schedule (shown after DOCX parsed) -->
+      <div id="previewCard" class="card hidden">
+        <div class="card-title">
+          <span>2. Preview Hasil Baca Soal</span>
+          <button class="btn btn-outline btn-sm" onclick="clearParsed()">🔄 Ganti File</button>
+        </div>
+
+        <div class="summary-pills" id="summaryPills"></div>
+        <div id="parseWarnings" class="tip-box hidden" style="margin-bottom:16px;"></div>
+
+        <div id="previewContent" style="max-height: 460px; overflow-y: auto; padding-right: 6px;"></div>
+      </div>
+
+      <div id="schedulePublishCard" class="card hidden">
+        <div class="card-title">
+          <span>3. Atur Jadwal & Publish Ujian</span>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label class="field-label" for="schedDate">Tanggal Ujian</label>
+            <input type="date" id="schedDate">
+          </div>
+          <div>
+            <label class="field-label" for="schedStart">Jam Mulai</label>
+            <input type="time" id="schedStart" value="08:00">
+          </div>
+          <div>
+            <label class="field-label" for="schedEnd">Jam Selesai</label>
+            <input type="time" id="schedEnd" value="09:30">
+          </div>
+          <div>
+            <label class="field-label" for="schedDuration">Durasi (Menit)</label>
+            <input type="number" id="schedDuration" value="60" min="5" max="240">
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; display:flex; justify-content:flex-end; gap:10px;">
+          <button class="btn btn-primary" id="btnPublish" onclick="publishExam()">
+            📅 Publish Ujian ke Portal Siswa
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: JADWAL UJIAN -->
+    <section id="tab-jadwal" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>📅 Daftar Jadwal Ujian</span>
+          <button class="btn btn-outline btn-sm" onclick="loadSchedule()">🔄 Muat Ulang</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mapel</th>
+                <th>Kelas</th>
+                <th>Tanggal</th>
+                <th>Jam</th>
+                <th>Durasi</th>
+                <th>Soal</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleTableBody">
+              <tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:28px;">Memuat jadwal...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LAPORAN -->
+    <section id="tab-laporan" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>📊 Laporan Nilai & Jawaban Siswa</span>
+        </div>
+
+        <p style="font-size:14px; color:var(--text-muted); margin-bottom:16px;">
+          Semua jawaban siswa otomatis tersimpan rapi di <strong>Google Sheets</strong> secara real-time, lengkap dengan skor Pilihan Ganda otomatis dan rekap lintas mata pelajaran.
+        </p>
+
+        <div style="background:var(--primary-bg); border:1px solid #ccebd9; border-radius:12px; padding:18px; margin-bottom:18px;">
+          <label class="field-label" for="sheetsUrlInput">🔗 Link Google Sheets Laporan Anda (Opsional, untuk akses cepat)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="url" id="sheetsUrlInput" placeholder="https://docs.google.com/spreadsheets/d/.../edit" style="flex:1; min-width:220px;">
+            <button class="btn btn-outline btn-sm" onclick="saveSheetsUrl()">💾 Simpan Link</button>
+            <button class="btn btn-primary btn-sm" onclick="openSheetsUrl()">📊 Buka Google Sheets ↗</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="preview-q" style="background:#fff;">
+            <div class="preview-q-title">📋 Tab <code>Responses_[Mapel]</code></div>
+            <p style="font-size:13px; color:var(--text-muted);">
+              Berisi daftar siswa yang sudah mengumpulkan per mata pelajaran: Nama, Kelas, Waktu Submit, Skor PG otomatis, serta jawaban Isian & Uraian untuk diperiksa guru.
+            </p>
+          </div>
+          <div class="preview-q" style="background:#fff;">
+            <div class="preview-q-title">📈 Tab <code>Rekap</code></div>
+            <p style="font-size:13px; color:var(--text-muted);">
+              Ringkasan nilai seluruh siswa di semua mata pelajaran. Bisa langsung di-download sebagai file Excel (<strong>File → Download → Microsoft Excel</strong>).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚙️ Pengaturan Koneksi API</span></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="url" id="settingsApiUrl" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:240px;">
+          <button class="btn btn-outline btn-sm" onclick="saveSettingsApi()">Simpan & Test</button>
+        </div>
+        <div class="api-status-row">
+          <span class="status-dot" id="settingsApiDot"></span>
+          <span id="settingsApiText">Siap</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ===== CONFIG & STATE =====
+const STORAGE_API_KEY = 'ujian_api_url';
+const STORAGE_SHEETS_KEY = 'ujian_sheets_url';
+const SESSION_PASS_KEY = 'ujian_admin_pass';
+
+let parsedExamData = null;
+
+function getApiUrl() {
+  return localStorage.getItem(STORAGE_API_KEY) || '';
+}
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : '⚠️';
+  toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ===== AUTH & INIT =====
+window.addEventListener('DOMContentLoaded', () => {
+  const savedApi = getApiUrl();
+  document.getElementById('loginApiUrl').value = savedApi;
+  document.getElementById('settingsApiUrl').value = savedApi;
+  document.getElementById('sheetsUrlInput').value = localStorage.getItem(STORAGE_SHEETS_KEY) || '';
+
+  // Default date = today
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('schedDate').value = today;
+
+  if (savedApi) {
+    testApiConnection('loginApiUrl', 'loginApiDot', 'loginApiText', true);
+  }
+
+  const savedPass = sessionStorage.getItem(SESSION_PASS_KEY);
+  if (savedPass && savedApi) {
+    showDashboard();
+  }
+
+  setupDragAndDrop();
+});
+
+async function testApiConnection(inputId, dotId, textId, silent = false) {
+  const url = document.getElementById(inputId).value.trim();
+  const dot = document.getElementById(dotId);
+  const txt = document.getElementById(textId);
+
+  if (!url) {
+    dot.className = 'status-dot offline';
+    txt.textContent = 'URL API belum diisi';
+    return false;
+  }
+
+  localStorage.setItem(STORAGE_API_KEY, url);
+  dot.className = 'status-dot';
+  txt.textContent = 'Menghubungkan...';
+
+  try {
+    const res = await fetch(`${url}?action=ping`);
+    const data = await res.json();
+    if (data && data.success) {
+      dot.className = 'status-dot online';
+      txt.textContent = 'Terhubung ke Google Apps Script';
+      if (!silent) showToast('Koneksi API berhasil!');
+      return true;
+    }
+    throw new Error(data.error || 'Respon tidak valid');
+  } catch (err) {
+    dot.className = 'status-dot offline';
+    txt.textContent = 'Gagal terhubung (periksa URL deploy)';
+    if (!silent) showToast('Gagal terhubung ke API: ' + err.message, 'error');
+    return false;
+  }
+}
+
+function saveSettingsApi() {
+  const url = document.getElementById('settingsApiUrl').value.trim();
+  document.getElementById('loginApiUrl').value = url;
+  testApiConnection('settingsApiUrl', 'settingsApiDot', 'settingsApiText');
+}
+
+function handleLogin() {
+  const url = document.getElementById('loginApiUrl').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+
+  if (!url) {
+    showToast('Masukkan URL API Google Apps Script terlebih dahulu', 'warning');
+    return;
+  }
+  if (!pass) {
+    showToast('Masukkan password admin', 'warning');
+    return;
+  }
+
+  localStorage.setItem(STORAGE_API_KEY, url);
+  sessionStorage.setItem(SESSION_PASS_KEY, pass);
+  document.getElementById('settingsApiUrl').value = url;
+  showDashboard();
+  showToast('Selamat datang di Panel Admin!');
+}
+
+function handleLogout() {
+  sessionStorage.removeItem(SESSION_PASS_KEY);
+  document.getElementById('dashboardScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('loginPassword').value = '';
+}
+
+function showDashboard() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('dashboardScreen').classList.remove('hidden');
+  testApiConnection('settingsApiUrl', 'settingsApiDot', 'settingsApiText', true);
+}
+
+// ===== TABS =====
+function switchTab(tab) {
+  ['upload', 'jadwal', 'laporan'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+    document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tab);
+  });
+  if (tab === 'jadwal') {
+    loadSchedule();
+  }
+}
+
+function toggleCustomMapel() {
+  const val = document.getElementById('selectMapel').value;
+  document.getElementById('customMapelWrap').classList.toggle('hidden', val !== '__other__');
+}
+
+// ===== DRAG & DROP & FILE PARSING =====
+function setupDragAndDrop() {
+  const dz = document.getElementById('dropzone');
+  ['dragenter', 'dragover'].forEach(ev => {
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); });
+  });
+  dz.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file) processDocxFile(file);
+  });
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processDocxFile(file);
+}
+
+function togglePasteBox() {
+  document.getElementById('pasteBoxWrap').classList.toggle('hidden');
+}
+
+function parseFromPastedText() {
+  const txt = document.getElementById('pasteTextInput').value;
+  if (!txt.trim()) {
+    showToast('Tempel teks soal terlebih dahulu', 'warning');
+    return;
+  }
+  handleParsedRawText(txt);
+}
+
+function htmlToExamText(html) {
+  const root = document.createElement('div');
+  root.innerHTML = html;
+
+  const lines = [];
+  function walk(node, olDepth = 0, olCounter = null) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.textContent;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+    const tag = node.tagName.toUpperCase();
+    if (tag === 'BR') return '\n';
+
+    if (tag === 'OL') {
+      let idx = 1;
+      for (const child of node.children) {
+        if (child.tagName.toUpperCase() === 'LI') {
+          const prefix = olDepth === 0 ? `${idx}. ` : `${'abcd'[idx - 1] || idx}. `;
+          let liText = '';
+          let subLines = [];
+          for (const sub of child.childNodes) {
+            if (sub.nodeType === Node.ELEMENT_NODE && (sub.tagName.toUpperCase() === 'OL' || sub.tagName.toUpperCase() === 'UL')) {
+              walk(sub, olDepth + 1);
+            } else {
+              liText += walk(sub, olDepth + 1);
+            }
+          }
+          const clean = liText.replace(/\s+/g, ' ').trim();
+          if (clean) {
+            // Jika teks sudah punya nomor/huruf di awal, jangan gandakan
+            const alreadyPrefixed = olDepth === 0
+              ? /^\d+\s*[\.\)]/.test(clean)
+              : /^[a-dA-D]\s*[\.\)]/.test(clean);
+            lines.push(alreadyPrefixed ? clean : prefix + clean);
+          }
+          idx++;
+        }
+      }
+      return '';
+    }
+
+    if (tag === 'UL') {
+      for (const child of node.children) {
+        if (child.tagName.toUpperCase() === 'LI') {
+          const clean = walk(child, olDepth).replace(/\s+/g, ' ').trim();
+          if (clean) lines.push(clean);
+        }
+      }
+      return '';
+    }
+
+    if (tag === 'TR') {
+      const cells = [...node.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (cells.length) lines.push(cells.join('   '));
+      return '';
+    }
+
+    if (/^(P|H[1-6]|DIV)$/.test(tag)) {
+      let content = '';
+      for (const child of node.childNodes) {
+        content += walk(child, olDepth);
+      }
+      content.split(/\r?\n/).forEach(l => {
+        const t = l.trim();
+        if (t) lines.push(t);
+      });
+      return '';
+    }
+
+    let out = '';
+    for (const child of node.childNodes) {
+      out += walk(child, olDepth);
+    }
+    return out;
+  }
+
+  for (const child of root.childNodes) {
+    walk(child, 0);
+  }
+  return lines.join('\n');
+}
+
+function handleParsedRawText(rawText) {
+  const parsed = parseExamText(rawText);
+  if (parsed.pg.length === 0 && parsed.isian.length === 0 && parsed.uraian.length === 0) {
+    document.getElementById('pasteTextInput').value = rawText;
+    document.getElementById('pasteBoxWrap').classList.remove('hidden');
+    showToast('Soal belum terdeteksi otomatis. Teks mentah ditampilkan di kotak Paste agar bisa dicek/dirapikan.', 'warning');
+    return;
+  }
+
+  parsedExamData = parsed;
+  renderPreview(parsed);
+  document.getElementById('previewCard').classList.remove('hidden');
+  document.getElementById('schedulePublishCard').classList.remove('hidden');
+  showToast(`Berhasil membaca ${parsed.pg.length} PG, ${parsed.isian.length} Isian, ${parsed.uraian.length} Uraian`);
+}
+
+async function processDocxFile(file) {
+  if (!file.name.toLowerCase().endsWith('.docx')) {
+    showToast('Harap pilih file berformat .docx (Microsoft Word)', 'error');
+    return;
+  }
+
+  if (typeof mammoth === 'undefined') {
+    showToast('Library pembaca DOCX gagal dimuat. Periksa koneksi internet lalu refresh.', 'error');
+    return;
+  }
+
+  const badge = document.getElementById('selectedFileBadge');
+  badge.textContent = `📎 ${file.name} (${Math.round(file.size / 1024)} KB)`;
+  badge.classList.remove('hidden');
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.convertToHtml({ arrayBuffer });
+    const rawText = htmlToExamText(result.value);
+    handleParsedRawText(rawText);
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal membaca file DOCX: ' + err.message, 'error');
+  }
+}
+
+function clearParsed() {
+  parsedExamData = null;
+  document.getElementById('docxInput').value = '';
+  document.getElementById('selectedFileBadge').classList.add('hidden');
+  document.getElementById('previewCard').classList.add('hidden');
+  document.getElementById('schedulePublishCard').classList.add('hidden');
+}
+
+// ===== ROBUST DOCX EXAM PARSER =====
+function parseExamText(rawText) {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map(l => l.replace(/\u00a0/g, ' ').trim())
+    .filter(l => l.length > 0);
+
+  const pg = [];
+  const isian = [];
+  const uraian = [];
+  const pgAnswers = {};
+  const isianAnswers = {};
+  const uraianAnswers = {};
+
+  let mode = 'header'; // header | pg | isian | uraian | ans_menu | ans_pg | ans_isian | ans_uraian
+  let currentPg = null;
+
+  const isAnswerHeader = l => /^(?:\*|\s)*(?:KUNCI\s+JAWABAN|JAWABAN|KUNCI)(?:\*|\s|:)*$/i.test(l);
+  const isPgHeader = l => /^(?:I\.?\s+|BAGIAN\s+I|PILIHAN\s+GANDA)/i.test(l) || /pilihan\s+ganda/i.test(l);
+  const isIsianHeader = l => /^(?:II\.?\s+|BAGIAN\s+II|ISIAN)/i.test(l) || /^isian\b/i.test(l);
+  const isUraianHeader = l => /^(?:III\.?\s+|BAGIAN\s+III|URAIAN|ESSAY)/i.test(l) || /^(?:uraian|essay)\b/i.test(l);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const cleanLine = line.replace(/\*/g, '').trim();
+
+    // Deteksi masuk bagian kunci jawaban
+    if (isAnswerHeader(cleanLine)) {
+      if (currentPg) { pg.push(currentPg); currentPg = null; }
+      mode = 'ans_menu';
+      continue;
+    }
+
+    // Jika sedang di bagian kunci jawaban
+    if (mode.startsWith('ans_')) {
+      if (/pilihan\s*ganda|^pg$/i.test(cleanLine)) { mode = 'ans_pg'; continue; }
+      if (/^isian/i.test(cleanLine)) { mode = 'ans_isian'; continue; }
+      if (/^uraian|^essay/i.test(cleanLine)) { mode = 'ans_uraian'; continue; }
+
+      if (mode === 'ans_pg' || mode === 'ans_menu') {
+        // Tangkap pasangan "1. a   6. a   11. a" pada satu atau banyak baris
+        const matches = [...cleanLine.matchAll(/(\d+)\s*[\.\)]\s*([a-dA-D])\b/g)];
+        if (matches.length > 0) {
+          mode = 'ans_pg';
+          matches.forEach(m => {
+            const num = parseInt(m[1], 10);
+            const idx = 'abcd'.indexOf(m[2].toLowerCase());
+            if (idx >= 0) pgAnswers[num] = idx;
+          });
+          continue;
+        }
+      }
+
+      if (mode === 'ans_isian') {
+        const m = cleanLine.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
+        if (m) {
+          isianAnswers[parseInt(m[1], 10)] = m[2].trim();
+        }
+        continue;
+      }
+
+      if (mode === 'ans_uraian') {
+        const m = cleanLine.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
+        if (m) {
+          uraianAnswers[parseInt(m[1], 10)] = m[2].trim();
+        } else if (Object.keys(uraianAnswers).length > 0) {
+          const lastKey = Math.max(...Object.keys(uraianAnswers).map(Number));
+          uraianAnswers[lastKey] += ' ' + cleanLine;
+        }
+        continue;
+      }
+      continue;
+    }
+
+    // Deteksi bagian soal
+    if (isPgHeader(cleanLine) && mode === 'header') {
+      mode = 'pg';
+      continue;
+    }
+    if (isIsianHeader(cleanLine) && (mode === 'pg' || mode === 'header')) {
+      if (currentPg) { pg.push(currentPg); currentPg = null; }
+      mode = 'isian';
+      continue;
+    }
+    if (isUraianHeader(cleanLine) && (mode === 'isian' || mode === 'pg')) {
+      mode = 'uraian';
+      continue;
+    }
+    // Fallback: jika langsung ketemu nomor soal "1. ..." tanpa judul bagian
+    if (mode === 'header' && /^\d+\s*[\.\)]\s*.+/.test(line)) {
+      mode = 'pg';
+    }
+
+    // Parse soal PG
+    if (mode === 'pg') {
+      const qMatch = line.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
+      const optMatch = line.match(/^([a-dA-D])\s*[\.\)]\s*(.+)$/);
+
+      if (qMatch && !optMatch) {
+        if (currentPg) pg.push(currentPg);
+        currentPg = {
+          num: parseInt(qMatch[1], 10),
+          text: qMatch[2].trim(),
+          options: [],
+          answer: 0
+        };
+      } else if (optMatch && currentPg) {
+        currentPg.options.push(optMatch[2].trim());
+      } else if (currentPg && currentPg.options.length === 0) {
+        // Sambungan teks pertanyaan
+        currentPg.text += ' ' + line;
+      }
+    }
+    // Parse soal Isian
+    else if (mode === 'isian') {
+      const qMatch = line.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
+      if (qMatch) {
+        isian.push({
+          num: parseInt(qMatch[1], 10),
+          text: qMatch[2].replace(/_{3,}/g, '......').trim(),
+          answer: ''
+        });
+      } else if (isian.length > 0 && !/^jawab/i.test(line)) {
+        isian[isian.length - 1].text += ' ' + line.replace(/_{3,}/g, '......');
+      }
+    }
+    // Parse soal Uraian
+    else if (mode === 'uraian') {
+      if (/^jawab\s*:/i.test(line)) continue;
+      const qMatch = line.match(/^(\d+)\s*[\.\)]\s*(.+)$/);
+      if (qMatch) {
+        uraian.push({
+          num: parseInt(qMatch[1], 10),
+          text: qMatch[2].trim(),
+          answer: ''
+        });
+      } else if (uraian.length > 0) {
+        uraian[uraian.length - 1].text += ' ' + line;
+      }
+    }
+  }
+
+  if (currentPg) pg.push(currentPg);
+
+  // Pasangkan kunci jawaban
+  pg.forEach((q, idx) => {
+    const key = pgAnswers[q.num] !== undefined ? pgAnswers[q.num] : pgAnswers[idx + 1];
+    q.answer = key !== undefined ? key : 0;
+    q.hasKey = key !== undefined;
+    // Pastikan minimal 4 opsi
+    while (q.options.length < 4) q.options.push('-');
+    if (q.options.length > 4) q.options = q.options.slice(0, 4);
+  });
+
+  isian.forEach((q, idx) => {
+    const key = isianAnswers[q.num] || isianAnswers[idx + 1] || '';
+    q.answer = key;
+  });
+
+  uraian.forEach((q, idx) => {
+    const key = uraianAnswers[q.num] || uraianAnswers[idx + 1] || '';
+    q.answer = key;
+  });
+
+  return { pg, isian, uraian };
+}
+
+function renderPreview(data) {
+  const pills = document.getElementById('summaryPills');
+  const pgWithKey = data.pg.filter(q => q.hasKey).length;
+  pills.innerHTML = `
+    <span class="pill">📋 ${data.pg.length} Soal Pilihan Ganda</span>
+    <span class="pill">✍️ ${data.isian.length} Soal Isian</span>
+    <span class="pill">📝 ${data.uraian.length} Soal Uraian</span>
+    <span class="pill ${pgWithKey < data.pg.length ? 'warn' : ''}">🔑 ${pgWithKey}/${data.pg.length} Kunci PG Terdeteksi</span>
+  `;
+
+  const warnBox = document.getElementById('parseWarnings');
+  if (pgWithKey < data.pg.length) {
+    warnBox.classList.remove('hidden');
+    warnBox.innerHTML = `⚠️ Sebagian kunci jawaban PG tidak terdeteksi (${pgWithKey}/${data.pg.length}). Pastikan bagian <strong>JAWABAN</strong> di file Word memakai format seperti <code>1. a</code>.`;
+  } else {
+    warnBox.classList.add('hidden');
+  }
+
+  const letters = ['a', 'b', 'c', 'd'];
+  let html = '';
+
+  if (data.pg.length > 0) {
+    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal)</div>`;
+    data.pg.forEach((q, i) => {
+      html += `
+        <div class="preview-q">
+          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
+          <div class="preview-opts">
+            ${q.options.map((opt, j) => `
+              <div class="preview-opt ${j === q.answer ? 'correct' : ''}">
+                ${letters[j]}. ${escapeHtml(opt)} ${j === q.answer ? '✅' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  if (data.isian.length > 0) {
+    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal)</div>`;
+    data.isian.forEach((q, i) => {
+      html += `
+        <div class="preview-q">
+          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
+          ${q.answer ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(q.answer)}</div>` : '<span style="font-size:12px; color:var(--text-muted);">Tanpa kunci otomatis</span>'}
+        </div>
+      `;
+    });
+  }
+
+  if (data.uraian.length > 0) {
+    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal)</div>`;
+    data.uraian.forEach((q, i) => {
+      html += `
+        <div class="preview-q">
+          <div class="preview-q-title">${i + 1}. ${escapeHtml(q.text)}</div>
+          ${q.answer ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(q.answer)}</div>` : '<span style="font-size:12px; color:var(--text-muted);">Dinilai manual oleh guru</span>'}
+        </div>
+      `;
+    });
+  }
+
+  document.getElementById('previewContent').innerHTML = html;
+}
+
+// ===== PUBLISH EXAM =====
+async function publishExam() {
+  if (!parsedExamData) {
+    showToast('Upload file DOCX terlebih dahulu', 'warning');
+    return;
+  }
+
+  const apiUrl = getApiUrl();
+  const password = sessionStorage.getItem(SESSION_PASS_KEY);
+  if (!apiUrl || !password) {
+    showToast('Sesi atau URL API tidak valid. Silakan login ulang.', 'error');
+    return;
+  }
+
+  let subject = document.getElementById('selectMapel').value;
+  if (subject === '__other__') {
+    subject = document.getElementById('customMapel').value.trim();
+    if (!subject) {
+      showToast('Isi nama mata pelajaran lainnya', 'warning');
+      return;
+    }
+  }
+
+  const kelas = document.getElementById('inputKelas').value.trim() || '3';
+  const date = document.getElementById('schedDate').value;
+  const startTime = document.getElementById('schedStart').value;
+  const endTime = document.getElementById('schedEnd').value;
+  const duration = parseInt(document.getElementById('schedDuration').value, 10) || 60;
+
+  if (!date || !startTime || !endTime) {
+    showToast('Lengkapi tanggal, jam mulai, dan jam selesai', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnPublish');
+  btn.disabled = true;
+  btn.textContent = '⏳ Menyimpan ke Google Sheets...';
+
+  const payload = {
+    action: 'saveExam',
+    password,
+    subject,
+    kelas,
+    duration,
+    date,
+    startTime,
+    endTime,
+    questions: {
+      pg: parsedExamData.pg.map(q => ({ num: q.num, text: q.text, options: q.options, answer: q.answer })),
+      isian: parsedExamData.isian.map(q => ({ num: q.num, text: q.text, answer: q.answer })),
+      uraian: parsedExamData.uraian.map(q => ({ num: q.num, text: q.text, answer: q.answer }))
+    }
+  };
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showToast(`Ujian ${subject} berhasil dipublish! (ID: ${data.id})`);
+      clearParsed();
+      switchTab('jadwal');
+    } else {
+      showToast('Gagal publish: ' + (data.error || 'Terjadi kesalahan'), 'error');
+    }
+  } catch (err) {
+    showToast('Gagal terhubung ke server: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📅 Publish Ujian ke Portal Siswa';
+  }
+}
+
+// ===== JADWAL UJIAN =====
+async function loadSchedule() {
+  const apiUrl = getApiUrl();
+  const tbody = document.getElementById('scheduleTableBody');
+  if (!apiUrl) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--danger);">URL API belum diatur</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:24px;">⏳ Memuat jadwal dari Google Sheets...</td></tr>';
+
+  try {
+    const res = await fetch(`${apiUrl}?action=getSchedule`);
+    const data = await res.json();
+
+    if (!data.success) throw new Error(data.error || 'Gagal memuat');
+
+    const list = data.schedule || [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:28px;">Belum ada ujian terjadwal. Upload soal di Tab 1!</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(item => {
+      let badge = '<span class="badge-status badge-locked">🔒 Terkunci</span>';
+      if (item.status === 'open') badge = '<span class="badge-status badge-open">🟢 Aktif</span>';
+      if (item.status === 'closed') badge = '<span class="badge-status badge-closed">🔴 Selesai</span>';
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(item.subject)}</strong></td>
+          <td>${escapeHtml(item.kelas)}</td>
+          <td>${escapeHtml(item.date)}</td>
+          <td>${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</td>
+          <td>${escapeHtml(item.duration)} mnt</td>
+          <td>${escapeHtml(item.totalQuestions)} soal</td>
+          <td>${badge}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="deleteExam('${escapeHtml(item.id)}', '${escapeHtml(item.subject)}')">🗑️ Hapus</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--danger); padding:24px;">❌ ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function deleteExam(id, subject) {
+  if (!confirm(`Yakin ingin menghapus jadwal ujian "${subject}"?`)) return;
+
+  const apiUrl = getApiUrl();
+  const password = sessionStorage.getItem(SESSION_PASS_KEY);
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'deleteExam', password, id })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Ujian ${subject} berhasil dihapus`);
+      loadSchedule();
+    } else {
+      showToast('Gagal menghapus: ' + (data.error || 'Error'), 'error');
+    }
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+// ===== LAPORAN SHEETS LINK =====
+function saveSheetsUrl() {
+  const url = document.getElementById('sheetsUrlInput').value.trim();
+  localStorage.setItem(STORAGE_SHEETS_KEY, url);
+  showToast('Link Google Sheets disimpan!');
+}
+
+function openSheetsUrl() {
+  const url = document.getElementById('sheetsUrlInput').value.trim() || localStorage.getItem(STORAGE_SHEETS_KEY);
+  if (!url) {
+    showToast('Masukkan link Google Sheets Anda terlebih dahulu', 'warning');
+    return;
+  }
+  window.open(url, '_blank');
+}
+</script>
+
+</body>
+</html>

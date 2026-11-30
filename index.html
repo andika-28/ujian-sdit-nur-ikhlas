@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="id" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal Ujian Online — SDIT Nur Ikhlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════ RESET & BASE ═══════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#0e7c5f;--primary-light:#12a67e;--accent:#d4a017;
+  --danger:#dc3545;--success:#28a745;
+  --bg:#f4f6f8;--card:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0;
+  --radius:14px;--shadow:0 2px 12px rgba(0,0,0,.07);
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
+.arabic{font-family:'Amiri',serif}
+a{color:var(--primary);text-decoration:none}
+img{max-width:100%}
+input,textarea,button,select{font-family:inherit;font-size:inherit}
+
+/* ═══════════════ UTILITY ═══════════════ */
+.container{max-width:900px;margin:0 auto;padding:0 16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.fade-in{animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+
+/* ═══════════════ HERO ═══════════════ */
+.hero{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-light) 100%);color:#fff;text-align:center;padding:36px 16px 54px;position:relative;overflow:hidden}
+.hero::after{content:'';position:absolute;bottom:-40px;left:-20%;width:140%;height:80px;background:var(--bg);border-radius:50%}
+.hero .bismillah{font-size:1.6rem;margin-bottom:6px;opacity:.92}
+.hero h1{font-size:1.3rem;font-weight:800;letter-spacing:.3px}
+.hero p{font-size:.88rem;opacity:.85;margin-top:4px;font-weight:500}
+
+/* ═══════════════ CONFIG PANEL ═══════════════ */
+.config-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.82rem;color:var(--muted);padding:14px 0 4px;user-select:none;font-weight:600}
+.config-toggle svg{width:18px;height:18px;transition:transform .3s}
+.config-toggle.open svg{transform:rotate(90deg)}
+.config-panel{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.config-panel.open{max-height:200px}
+.config-inner{display:flex;gap:8px;padding:8px 0 14px;flex-wrap:wrap;align-items:center}
+.config-inner input{flex:1;min-width:180px;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--radius);font-size:.85rem;outline:none;transition:border .2s}
+.config-inner input:focus{border-color:var(--primary)}
+.config-inner button{padding:10px 18px;background:var(--primary);color:#fff;border:none;border-radius:var(--radius);font-weight:600;font-size:.84rem;cursor:pointer;white-space:nowrap;transition:background .2s}
+.config-inner button:hover{background:var(--primary-light)}
+.status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.status-dot.ok{background:var(--success)}
+.status-dot.err{background:var(--danger)}
+.status-dot.idle{background:var(--border)}
+
+/* ═══════════════ CARDS ═══════════════ */
+.section-title{font-size:1rem;font-weight:700;margin:20px 0 12px;display:flex;align-items:center;gap:8px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px;border:1.5px solid var(--border);transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(0,0,0,.1)}
+.card-subject{font-size:1.05rem;font-weight:700;color:var(--text)}
+.card-meta{font-size:.82rem;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:.75rem;font-weight:700;padding:4px 12px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.badge-locked{background:#fef3c7;color:#92400e}
+.badge-open{background:#d1fae5;color:#065f46}
+.badge-closed{background:#f1f5f9;color:#94a3b8}
+.card-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:8px}
+.countdown{font-size:.82rem;font-weight:600;color:var(--accent)}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--success);display:inline-block;animation:pulse 1.2s infinite}
+
+/* ═══════════════ BUTTONS ═══════════════ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 24px;border:none;border-radius:var(--radius);font-weight:700;font-size:.9rem;cursor:pointer;transition:all .2s;min-height:48px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-light)}
+.btn-primary:disabled{background:#a7c5ba;cursor:not-allowed}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#c82333}
+.btn-outline{background:transparent;color:var(--primary);border:2px solid var(--primary)}
+.btn-outline:hover{background:var(--primary);color:#fff}
+.btn-block{width:100%}
+.btn-sm{padding:8px 16px;font-size:.82rem;min-height:38px}
+
+/* ═══════════════ FORM ═══════════════ */
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-weight:600;font-size:.88rem;margin-bottom:6px}
+.form-group input,.form-group textarea{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius);font-size:.92rem;outline:none;transition:border .2s}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--primary)}
+.form-group textarea{resize:vertical;min-height:80px}
+
+/* ═══════════════ EXAM STICKY BAR ═══════════════ */
+.sticky-bar{position:sticky;top:0;z-index:100;background:var(--primary);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.85rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.sticky-bar .timer{font-variant-numeric:tabular-nums;font-size:1rem}
+.timer.warning{color:#fbbf24;animation:pulse 1s infinite}
+.timer.danger{color:#fca5a5;animation:pulse .6s infinite}
+
+/* ═══════════════ QUESTION CARDS ═══════════════ */
+.q-section-title{font-size:.95rem;font-weight:700;color:var(--primary);margin:20px 0 10px;padding:10px 14px;background:#ecfdf5;border-radius:var(--radius);display:flex;align-items:center;gap:8px}
+.q-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px;border:1.5px solid var(--border)}
+.q-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:.82rem;flex-shrink:0;margin-right:10px}
+.q-text{font-size:.92rem;line-height:1.6;margin-bottom:12px;display:flex;align-items:flex-start}
+.q-options{display:flex;flex-direction:column;gap:8px;padding-left:40px}
+.q-opt{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .2s;font-size:.88rem}
+.q-opt:hover{border-color:var(--primary-light);background:#f0fdf4}
+.q-opt.selected{border-color:var(--primary);background:#ecfdf5}
+.q-opt .opt-badge{width:28px;height:28px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.78rem;color:var(--muted);flex-shrink:0;transition:all .2s}
+.q-opt.selected .opt-badge{background:var(--primary);border-color:var(--primary);color:#fff}
+
+/* ═══════════════ MODAL / OVERLAY ═══════════════ */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--card);border-radius:var(--radius);padding:28px 24px;max-width:400px;width:100%;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.18);transform:scale(.9);transition:transform .25s}
+.overlay.show .modal{transform:scale(1)}
+.modal h3{font-size:1.1rem;margin-bottom:8px}
+.modal p{font-size:.88rem;color:var(--muted);margin-bottom:20px;line-height:1.5}
+.modal-actions{display:flex;gap:10px;justify-content:center}
+
+/* ═══════════════ SPINNER ═══════════════ */
+.spinner{width:36px;height:36px;border:4px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 12px}
+
+/* ═══════════════ RESULT CARD ═══════════════ */
+.result-card{text-align:center;padding:28px}
+.result-icon{font-size:3rem;margin-bottom:8px}
+.result-score{font-size:2.4rem;font-weight:800;color:var(--primary)}
+.result-detail{font-size:.88rem;color:var(--muted);margin-top:6px}
+
+/* ═══════════════ EMPTY STATE ═══════════════ */
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.empty svg{width:56px;height:56px;margin-bottom:12px;opacity:.5}
+.empty p{font-size:.92rem}
+
+/* ═══════════════ FOOTER ═══════════════ */
+.footer{text-align:center;padding:24px 16px 32px;font-size:.78rem;color:var(--muted)}
+.footer a{font-weight:600}
+
+/* ═══════════════ TAB WARNING BANNER ═══════════════ */
+.tab-warn{position:fixed;top:0;left:0;right:0;background:#fef3c7;color:#92400e;text-align:center;padding:10px 16px;font-size:.84rem;font-weight:600;z-index:600;transform:translateY(-100%);transition:transform .3s}
+.tab-warn.show{transform:translateY(0)}
+
+/* ═══════════════ RESPONSIVE ═══════════════ */
+@media(max-width:480px){
+  .hero{padding:28px 12px 22px}
+  .hero .bismillah{font-size:1.3rem}
+  .hero h1{font-size:1.1rem}
+  .sticky-bar{font-size:.78rem;padding:10px 12px}
+  .q-options{padding-left:0}
+  .btn{min-height:50px;font-size:.92rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ TAB WARNING ═══════════════ -->
+<div id="tabWarn" class="tab-warn">⚠️ Kembali ke halaman ujian, ya! Jangan berpindah tab.</div>
+
+<!-- ═══════════════ SCREEN 1: JADWAL ═══════════════ -->
+<div id="screenSchedule" class="screen fade-in">
+  <div class="hero">
+    <div class="bismillah arabic">بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ</div>
+    <h1>SDIT Nur Ikhlas</h1>
+    <p>Portal Ujian Online</p>
+  </div>
+
+  <div class="container">
+    <!-- Config -->
+    <div class="config-toggle" id="cfgToggle" onclick="toggleConfig()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Pengaturan</span>
+    </div>
+    <div class="config-panel" id="cfgPanel">
+      <div class="config-inner">
+        <input id="apiInput" type="url" placeholder="Masukkan URL API (Apps Script)">
+        <button class="btn btn-primary btn-sm" onclick="saveAndTestApi()">Simpan & Test</button>
+        <div id="statusDot" class="status-dot idle" title="Status API"></div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Jadwal Ujian Hari Ini
+    </div>
+
+    <div id="scheduleList"></div>
+
+    <div class="footer">
+      © 2026 <a href="mailto:andikabis.nis28@gmail.com">SDIT Nur Ikhlas</a> · Portal Ujian Online
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SCREEN 2: IDENTITAS ═══════════════ -->
+<div id="screenIdentity" class="screen fade-in" style="display:none">
+  <div class="hero">
+    <div class="bismillah arabic">بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ</div>
+    <h1>SDIT Nur Ikhlas</h1>
+    <p>Isi Data Diri Sebelum Ujian</p>
+  </div>
+  <div class="container" style="padding-top:28px">
+    <div class="card fade-in" id="identityCard">
+      <h3 style="font-size:1rem;margin-bottom:4px" id="idSubject"></h3>
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:20px" id="idMeta"></p>
+      <div class="form-group">
+        <label for="inputNama">Nama Lengkap</label>
+        <input id="inputNama" type="text" placeholder="Contoh: Ahmad Fauzan" autocomplete="name">
+      </div>
+      <div class="form-group">
+        <label for="inputKelas">Kelas</label>
+        <input id="inputKelas" type="text" placeholder="Contoh: 6A" autocomplete="off">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="startExam()" id="btnStart">
+        Mulai Mengerjakan
+      </button>
+      <button class="btn btn-outline btn-block" style="margin-top:8px" onclick="showScreen('screenSchedule')">
+        ← Kembali
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SCREEN 3: UJIAN ═══════════════ -->
+<div id="screenExam" class="screen" style="display:none">
+  <div class="sticky-bar" id="stickyBar">
+    <span id="examSubjectBar">Ujian</span>
+    <span class="timer" id="examTimer">00:00</span>
+    <span id="examProgress">0/0</span>
+  </div>
+  <div class="container" style="padding-top:12px;padding-bottom:100px">
+    <div id="examQuestions"></div>
+    <button class="btn btn-primary btn-block" style="margin-top:20px" onclick="confirmSubmit()">
+      📝 Kumpulkan Jawaban
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════ OVERLAY ═══════════════ -->
+<div id="overlay" class="overlay" onclick="closeOverlayBackdrop(event)">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+/* ═══════════════ CONFIG ═══════════════ */
+const CONFIG = {
+  get API_URL() { return localStorage.getItem('ujian_api_url') || ''; }
+};
+
+/* ═══════════════ STATE ═══════════════ */
+let currentExamId = null;
+let currentExam = null;
+let studentName = '';
+let studentKelas = '';
+let answers = { pg: [], isian: [], uraian: [] };
+let timerInterval = null;
+let countdownIntervals = [];
+let autoSaveInterval = null;
+let examStartTime = 0;
+let refreshInterval = null;
+let tabSwitchCount = 0;
+
+/* ═══════════════ INIT ═══════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('ujian_api_url');
+  if (saved) document.getElementById('apiInput').value = saved;
+
+  // Check for in-progress exam to restore
+  tryRestoreExam();
+
+  loadSchedule();
+  refreshInterval = setInterval(loadSchedule, 30000);
+});
+
+/* ═══════════════ SCREENS ═══════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+  const el = document.getElementById(id);
+  el.style.display = '';
+  el.classList.remove('fade-in');
+  void el.offsetWidth;
+  el.classList.add('fade-in');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ═══════════════ CONFIG PANEL ═══════════════ */
+function toggleConfig() {
+  const t = document.getElementById('cfgToggle');
+  const p = document.getElementById('cfgPanel');
+  t.classList.toggle('open');
+  p.classList.toggle('open');
+}
+
+async function saveAndTestApi() {
+  const url = document.getElementById('apiInput').value.trim();
+  if (!url) return;
+  localStorage.setItem('ujian_api_url', url);
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot idle';
+  try {
+    const r = await apiFetch('GET', { action: 'ping' });
+    dot.className = r.success ? 'status-dot ok' : 'status-dot err';
+  } catch {
+    dot.className = 'status-dot err';
+  }
+}
+
+/* ═══════════════ API HELPER ═══════════════ */
+async function apiFetch(method, params, body) {
+  let url = CONFIG.API_URL;
+  if (!url) throw new Error('API URL belum diatur');
+  if (method === 'GET' && params) {
+    const qs = new URLSearchParams(params).toString();
+    url += '?' + qs;
+  }
+  const opts = { method, redirect: 'follow' };
+  if (method === 'POST') {
+    opts.headers = { 'Content-Type': 'text/plain' };
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, opts);
+  return res.json();
+}
+
+/* ═══════════════ SCHEDULE ═══════════════ */
+async function loadSchedule() {
+  const list = document.getElementById('scheduleList');
+  if (!CONFIG.API_URL) {
+    list.innerHTML = emptyState('Atur URL API di menu Pengaturan di atas untuk melihat jadwal ujian.');
+    return;
+  }
+  try {
+    const r = await apiFetch('GET', { action: 'getSchedule' });
+    if (!r.success || !r.schedule || r.schedule.length === 0) {
+      list.innerHTML = emptyState('Tidak ada ujian yang dijadwalkan hari ini. Istirahat dulu, ya! 😊');
+      return;
+    }
+    // Sort: open first, locked next, closed last
+    const order = { open: 0, locked: 1, closed: 2 };
+    r.schedule.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
+    renderSchedule(r.schedule);
+  } catch (e) {
+    list.innerHTML = emptyState('Gagal memuat jadwal. Periksa koneksi dan URL API.');
+  }
+}
+
+function renderSchedule(exams) {
+  // Clear any previous countdown intervals
+  countdownIntervals.forEach(id => clearInterval(id));
+  countdownIntervals = [];
+
+  const list = document.getElementById('scheduleList');
+  list.innerHTML = exams.map((ex, idx) => {
+    let badge = '', action = '', extra = '';
+    if (ex.status === 'locked') {
+      badge = `<span class="badge badge-locked">🔒 Terkunci</span>`;
+      extra = `<span class="countdown" id="cd-${idx}"></span>`;
+      action = '';
+    } else if (ex.status === 'open') {
+      badge = `<span class="badge badge-open"><span class="pulse-dot"></span> Dibuka</span>`;
+      action = `<button class="btn btn-primary btn-sm" onclick="openIdentity('${esc(ex.id)}','${esc(ex.subject)}','${esc(ex.kelas)}','${esc(ex.startTime)}–${esc(ex.endTime)}')">Mulai Ujian</button>`;
+    } else {
+      badge = `<span class="badge badge-closed">Ditutup</span>`;
+      action = `<span style="font-size:.82rem;color:var(--muted)">Ujian sudah berakhir</span>`;
+    }
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:6px">
+        <span class="card-subject">${esc(ex.subject)}</span>
+        ${badge}
+      </div>
+      <div class="card-meta">
+        <span>📚 Kelas ${esc(ex.kelas)}</span>
+        <span>🕐 ${esc(ex.startTime)} – ${esc(ex.endTime)}</span>
+        <span>⏱ ${ex.duration} menit</span>
+        <span>📝 ${ex.totalQuestions} soal</span>
+      </div>
+      <div class="card-bottom">${extra}${action}</div>
+    </div>`;
+  }).join('');
+
+  // Start countdown timers for locked exams
+  exams.forEach((ex, idx) => {
+    if (ex.status === 'locked') {
+      startCountdown(idx, ex.date, ex.startTime);
+    }
+  });
+}
+
+function startCountdown(idx, dateStr, startTime) {
+  const el = document.getElementById('cd-' + idx);
+  if (!el) return;
+  const target = new Date(dateStr + 'T' + startTime).getTime();
+  const update = () => {
+    const diff = target - Date.now();
+    if (diff <= 0) { el.textContent = 'Segera dibuka...'; loadSchedule(); return; }
+    const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+    const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+    const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+    el.textContent = `Dibuka dalam: ${h}:${m}:${s}`;
+  };
+  update();
+  countdownIntervals.push(setInterval(update, 1000));
+}
+
+/* ═══════════════ IDENTITY SCREEN ═══════════════ */
+function openIdentity(examId, subject, kelas, timeRange) {
+  currentExamId = examId;
+  document.getElementById('idSubject').textContent = subject;
+  document.getElementById('idMeta').textContent = `Kelas ${kelas} · ${timeRange}`;
+  // Prefill if stored
+  document.getElementById('inputNama').value = localStorage.getItem('ujian_nama') || '';
+  document.getElementById('inputKelas').value = localStorage.getItem('ujian_kelas') || '';
+  showScreen('screenIdentity');
+}
+
+/* ═══════════════ START EXAM ═══════════════ */
+async function startExam() {
+  studentName = document.getElementById('inputNama').value.trim();
+  studentKelas = document.getElementById('inputKelas').value.trim();
+  if (!studentName || !studentKelas) {
+    animateShake(document.getElementById('identityCard'));
+    return;
+  }
+  localStorage.setItem('ujian_nama', studentName);
+  localStorage.setItem('ujian_kelas', studentKelas);
+
+  const btn = document.getElementById('btnStart');
+  btn.disabled = true;
+  btn.textContent = 'Memuat soal...';
+
+  try {
+    const r = await apiFetch('GET', { action: 'getExam', id: currentExamId });
+    if (!r.success) throw new Error('Gagal memuat ujian');
+    currentExam = r.exam;
+    initExamScreen();
+  } catch (e) {
+    showModal('❌', 'Gagal Memuat', e.message || 'Periksa koneksi internet.', [
+      { label: 'OK', cls: 'btn btn-primary btn-sm', action: 'closeOverlay()' }
+    ]);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Mulai Mengerjakan';
+  }
+}
+
+/* ═══════════════ INIT EXAM ═══════════════ */
+function initExamScreen() {
+  const ex = currentExam;
+  const q = ex.questions;
+  const pgCount = q.pg ? q.pg.length : 0;
+  const isianCount = q.isian ? q.isian.length : 0;
+  const uraianCount = q.uraian ? q.uraian.length : 0;
+  const total = pgCount + isianCount + uraianCount;
+
+  // Init answers
+  answers = {
+    pg: new Array(pgCount).fill(-1),
+    isian: new Array(isianCount).fill(''),
+    uraian: new Array(uraianCount).fill('')
+  };
+
+  // Try restoring saved answers
+  const savedKey = 'ujian_progress_' + currentExamId;
+  const saved = localStorage.getItem(savedKey);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed.answers) {
+        answers.pg = parsed.answers.pg || answers.pg;
+        answers.isian = parsed.answers.isian || answers.isian;
+        answers.uraian = parsed.answers.uraian || answers.uraian;
+      }
+      if (parsed.examStartTime) examStartTime = parsed.examStartTime;
+    } catch {}
+  }
+  if (!examStartTime) examStartTime = Date.now();
+
+  // Render sticky bar
+  document.getElementById('examSubjectBar').textContent = ex.subject;
+  document.getElementById('examProgress').textContent = `0/${total}`;
+
+  // Render questions
+  renderQuestions(q);
+  updateProgress();
+
+  // Timer
+  startExamTimer(ex);
+
+  // Show screen
+  showScreen('screenExam');
+
+  // Auto-save every 30s
+  autoSaveInterval = setInterval(autoSave, 30000);
+
+  // Tab switch detection
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  // Save state
+  saveExamMeta();
+}
+
+function renderQuestions(q) {
+  const container = document.getElementById('examQuestions');
+  let html = '';
+
+  // PG
+  if (q.pg && q.pg.length) {
+    html += `<div class="q-section-title">📋 Bagian I — Pilihan Ganda (${q.pg.length} soal)</div>`;
+    q.pg.forEach((item, i) => {
+      const labels = ['A', 'B', 'C', 'D'];
+      html += `<div class="q-card fade-in">
+        <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        <div class="q-options">${item.options.map((opt, oi) =>
+          `<div class="q-opt${answers.pg[i] === oi ? ' selected' : ''}" onclick="selectPG(${i},${oi})" id="pg-${i}-${oi}">
+            <span class="opt-badge">${labels[oi]}</span>
+            <span>${esc(opt)}</span>
+          </div>`
+        ).join('')}</div>
+      </div>`;
+    });
+  }
+
+  // Isian
+  if (q.isian && q.isian.length) {
+    html += `<div class="q-section-title">✏️ Bagian II — Isian Singkat (${q.isian.length} soal)</div>`;
+    q.isian.forEach((item, i) => {
+      html += `<div class="q-card fade-in">
+        <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        <div class="form-group" style="padding-left:40px;margin-bottom:0">
+          <input type="text" placeholder="Tulis jawabanmu di sini..." value="${esc(answers.isian[i])}" oninput="answerIsian(${i},this.value)" id="isian-${i}">
+        </div>
+      </div>`;
+    });
+  }
+
+  // Uraian
+  if (q.uraian && q.uraian.length) {
+    html += `<div class="q-section-title">📝 Bagian III — Uraian (${q.uraian.length} soal)</div>`;
+    q.uraian.forEach((item, i) => {
+      html += `<div class="q-card fade-in">
+        <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        <div class="form-group" style="padding-left:40px;margin-bottom:0">
+          <textarea placeholder="Tulis jawabanmu di sini..." oninput="answerUraian(${i},this.value)" id="uraian-${i}">${esc(answers.uraian[i])}</textarea>
+        </div>
+      </div>`;
+    });
+  }
+
+  container.innerHTML = html;
+}
+
+/* ═══════════════ ANSWER HANDLERS ═══════════════ */
+function selectPG(qIdx, optIdx) {
+  const prev = answers.pg[qIdx];
+  answers.pg[qIdx] = optIdx;
+  // Update UI
+  for (let o = 0; o < 4; o++) {
+    const el = document.getElementById(`pg-${qIdx}-${o}`);
+    if (el) el.classList.toggle('selected', o === optIdx);
+  }
+  updateProgress();
+}
+
+function answerIsian(idx, val) {
+  answers.isian[idx] = val;
+  updateProgress();
+}
+
+function answerUraian(idx, val) {
+  answers.uraian[idx] = val;
+  updateProgress();
+}
+
+function updateProgress() {
+  const pgDone = answers.pg.filter(a => a !== -1).length;
+  const isianDone = answers.isian.filter(a => a.trim() !== '').length;
+  const uraianDone = answers.uraian.filter(a => a.trim() !== '').length;
+  const done = pgDone + isianDone + uraianDone;
+  const total = answers.pg.length + answers.isian.length + answers.uraian.length;
+  document.getElementById('examProgress').textContent = `${done}/${total}`;
+}
+
+/* ═══════════════ TIMER ═══════════════ */
+function startExamTimer(ex) {
+  if (timerInterval) clearInterval(timerInterval);
+  const endMs = new Date(ex.endTime.includes('T') ? ex.endTime : `${new Date().toISOString().split('T')[0]}T${ex.endTime}`).getTime();
+  // Also cap by duration from exam start
+  const durationEnd = examStartTime + ex.duration * 60000;
+  const deadline = Math.min(endMs, durationEnd);
+
+  const timerEl = document.getElementById('examTimer');
+  const tick = () => {
+    const diff = deadline - Date.now();
+    if (diff <= 0) {
+      timerEl.textContent = '00:00';
+      clearInterval(timerInterval);
+      autoSubmit();
+      return;
+    }
+    const m = String(Math.floor(diff / 60000)).padStart(2, '0');
+    const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+    timerEl.textContent = `${m}:${s}`;
+    // Warning states
+    timerEl.classList.remove('warning', 'danger');
+    if (diff < 60000) timerEl.classList.add('danger');
+    else if (diff < 300000) timerEl.classList.add('warning');
+  };
+  tick();
+  timerInterval = setInterval(tick, 1000);
+}
+
+/* ═══════════════ AUTO SAVE ═══════════════ */
+function autoSave() {
+  if (!currentExamId) return;
+  const data = { answers, examStartTime, examId: currentExamId, nama: studentName, kelas: studentKelas };
+  localStorage.setItem('ujian_progress_' + currentExamId, JSON.stringify(data));
+}
+
+function saveExamMeta() {
+  localStorage.setItem('ujian_active', JSON.stringify({ examId: currentExamId, nama: studentName, kelas: studentKelas }));
+}
+
+function clearExamState() {
+  localStorage.removeItem('ujian_progress_' + currentExamId);
+  localStorage.removeItem('ujian_active');
+}
+
+/* ═══════════════ RESTORE ═══════════════ */
+function tryRestoreExam() {
+  const meta = localStorage.getItem('ujian_active');
+  if (!meta) return;
+  try {
+    const m = JSON.parse(meta);
+    if (m.examId) {
+      currentExamId = m.examId;
+      studentName = m.nama || '';
+      studentKelas = m.kelas || '';
+      // Will attempt to reload exam
+      restoreExamAsync();
+    }
+  } catch {}
+}
+
+async function restoreExamAsync() {
+  if (!CONFIG.API_URL || !currentExamId) return;
+  try {
+    const r = await apiFetch('GET', { action: 'getExam', id: currentExamId });
+    if (r.success && r.exam) {
+      currentExam = r.exam;
+      initExamScreen();
+    } else {
+      clearExamState();
+    }
+  } catch {
+    clearExamState();
+  }
+}
+
+/* ═══════════════ TAB SWITCH ═══════════════ */
+function onVisibilityChange() {
+  if (document.hidden && currentExam) {
+    tabSwitchCount++;
+    const warn = document.getElementById('tabWarn');
+    warn.classList.add('show');
+    setTimeout(() => warn.classList.remove('show'), 4000);
+  }
+}
+
+/* ═══════════════ SUBMIT ═══════════════ */
+function confirmSubmit() {
+  const pgDone = answers.pg.filter(a => a !== -1).length;
+  const isianDone = answers.isian.filter(a => a.trim() !== '').length;
+  const uraianDone = answers.uraian.filter(a => a.trim() !== '').length;
+  const done = pgDone + isianDone + uraianDone;
+  const total = answers.pg.length + answers.isian.length + answers.uraian.length;
+  const unanswered = total - done;
+
+  let msg = `Kamu sudah menjawab <strong>${done}</strong> dari <strong>${total}</strong> soal.`;
+  if (unanswered > 0) msg += `<br><span style="color:var(--accent)">⚠️ Masih ada ${unanswered} soal yang belum dijawab.</span>`;
+  msg += `<br><br>Yakin ingin mengumpulkan jawaban?`;
+
+  showModal('📝', 'Kumpulkan Jawaban?', msg, [
+    { label: 'Batal', cls: 'btn btn-outline btn-sm', action: 'closeOverlay()' },
+    { label: 'Ya, Kumpulkan!', cls: 'btn btn-primary btn-sm', action: 'submitExam()' }
+  ]);
+}
+
+function autoSubmit() {
+  showModal('⏰', 'Waktu Habis!', 'Waktu ujian telah habis. Jawaban akan dikumpulkan otomatis.', [
+    { label: 'OK', cls: 'btn btn-primary btn-sm', action: 'submitExam()' }
+  ]);
+}
+
+async function submitExam() {
+  const timeSpent = Math.floor((Date.now() - examStartTime) / 1000);
+
+  showModal('', 'Mengirim Jawaban...', '<div class="spinner"></div><p>Mohon tunggu sebentar...</p>', []);
+
+  try {
+    const r = await apiFetch('POST', null, {
+      action: 'submitExam',
+      examId: currentExamId,
+      nama: studentName,
+      kelas: studentKelas,
+      answers,
+      timeSpent
+    });
+
+    if (!r.success) throw new Error('Gagal mengirim jawaban');
+
+    // Cleanup
+    cleanup();
+
+    // Show result
+    let resultHTML = `<div class="result-card">
+      <div class="result-icon">${r.duplicate ? '⚠️' : '🎉'}</div>
+      <h3>${r.duplicate ? 'Jawaban Sudah Dikirim Sebelumnya' : 'Alhamdulillah, Selesai!'}</h3>`;
+
+    if (r.score) {
+      resultHTML += `<div class="result-score">${r.score.pgPercent}%</div>
+        <div class="result-detail">Pilihan Ganda: ${r.score.pgCorrect} benar dari ${r.score.pgTotal} soal</div>`;
+    }
+    resultHTML += `<p style="margin-top:16px;font-size:.85rem;color:var(--muted)">Isian dan uraian akan diperiksa oleh guru.</p></div>`;
+
+    showModal('', '', resultHTML, [
+      { label: 'Kembali ke Jadwal', cls: 'btn btn-primary btn-sm', action: 'backToSchedule()' }
+    ], true);
+  } catch (e) {
+    showModal('❌', 'Gagal Mengirim', e.message || 'Periksa koneksi internet dan coba lagi.', [
+      { label: 'Coba Lagi', cls: 'btn btn-primary btn-sm', action: 'submitExam()' },
+      { label: 'Batal', cls: 'btn btn-outline btn-sm', action: 'closeOverlay()' }
+    ]);
+  }
+}
+
+function cleanup() {
+  if (timerInterval) clearInterval(timerInterval);
+  if (autoSaveInterval) clearInterval(autoSaveInterval);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  clearExamState();
+  currentExam = null;
+  tabSwitchCount = 0;
+}
+
+function backToSchedule() {
+  closeOverlay();
+  showScreen('screenSchedule');
+  loadSchedule();
+}
+
+/* ═══════════════ MODAL ═══════════════ */
+function showModal(icon, title, body, buttons, raw) {
+  const m = document.getElementById('modalContent');
+  let html = '';
+  if (!raw) {
+    if (icon) html += `<div style="font-size:2.2rem;margin-bottom:6px">${icon}</div>`;
+    if (title) html += `<h3>${title}</h3>`;
+    html += `<p>${body}</p>`;
+  } else {
+    html = body;
+  }
+  if (buttons && buttons.length) {
+    html += `<div class="modal-actions">${buttons.map(b =>
+      `<button class="${b.cls}" onclick="${b.action}">${b.label}</button>`
+    ).join('')}</div>`;
+  }
+  m.innerHTML = html;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeOverlay() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function closeOverlayBackdrop(e) {
+  if (e.target === document.getElementById('overlay')) closeOverlay();
+}
+
+/* ═══════════════ UTILS ═══════════════ */
+function esc(s) {
+  if (s == null) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+function animateShake(el) {
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = 'shake .4s ease';
+}
+
+function emptyState(msg) {
+  return `<div class="empty fade-in">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    <p>${msg}</p>
+  </div>`;
+}
+</script>
+</body>
+</html>
