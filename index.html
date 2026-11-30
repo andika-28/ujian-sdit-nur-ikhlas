@@ -339,6 +339,13 @@ async function loadSchedule() {
   }
 }
 
+function formatIndoDate(dateStr) {
+  const clean = String(dateStr || '').trim().slice(0, 10);
+  const d = new Date(clean + 'T00:00:00');
+  if (isNaN(d.getTime())) return clean;
+  return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 function renderSchedule(exams) {
   // Clear any previous countdown intervals
   countdownIntervals.forEach(id => clearInterval(id));
@@ -365,6 +372,7 @@ function renderSchedule(exams) {
       </div>
       <div class="card-meta">
         <span>📚 Kelas ${esc(ex.kelas)}</span>
+        <span>📅 ${esc(formatIndoDate(ex.date))}</span>
         <span>🕐 ${esc(ex.startTime)} – ${esc(ex.endTime)}</span>
         <span>⏱ ${ex.duration} menit</span>
         <span>📝 ${ex.totalQuestions} soal</span>
