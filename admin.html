@@ -486,6 +486,7 @@
     <nav class="tabs-nav">
       <button class="tab-btn active" id="tabBtn-upload" onclick="switchTab('upload')">📤 Upload Soal</button>
       <button class="tab-btn" id="tabBtn-jadwal" onclick="switchTab('jadwal')">📅 Jadwal Ujian</button>
+      <button class="tab-btn" id="tabBtn-koreksi" onclick="switchTab('koreksi')">📝 Koreksi Jawaban</button>
       <button class="tab-btn" id="tabBtn-laporan" onclick="switchTab('laporan')">📊 Laporan</button>
     </nav>
 
@@ -626,7 +627,58 @@
       </div>
     </section>
 
-    <!-- TAB 3: LAPORAN -->
+    <!-- TAB 3: KOREKSI JAWABAN -->
+    <section id="tab-koreksi" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>📝 Koreksi Jawaban Siswa</span>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+          <div style="flex:1; min-width:240px;">
+            <label class="field-label" for="koreksiExamSelect">Pilih Mata Pelajaran / Ujian</label>
+            <select id="koreksiExamSelect" onchange="loadSubmissions()">
+              <option value="">-- Memuat daftar ujian... --</option>
+            </select>
+          </div>
+          <button class="btn btn-outline" onclick="loadSubmissions()">🔄 Muat Jawaban</button>
+        </div>
+      </div>
+
+      <div class="card" id="koreksiListCard">
+        <div class="card-title">
+          <span>Daftar Siswa yang Sudah Mengumpulkan</span>
+          <span id="koreksiSummaryBadge" class="pill hidden"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama Siswa</th>
+                <th>Kelas</th>
+                <th>Waktu Submit</th>
+                <th>PG</th>
+                <th>Isian (Sistem)</th>
+                <th>Nilai Akhir</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="koreksiTableBody">
+              <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas untuk melihat jawaban siswa.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="koreksiDetailCard" style="border-left: 4px solid var(--primary);">
+        <div class="card-title">
+          <span id="koreksiStudentTitle">Lembar Koreksi</span>
+          <button class="btn btn-outline btn-sm" onclick="closeKoreksiDetail()">✖ Tutup</button>
+        </div>
+        <div id="koreksiDetailBody"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LAPORAN -->
     <section id="tab-laporan" class="hidden">
       <div class="card">
         <div class="card-title">
@@ -804,12 +856,15 @@ function showDashboard() {
 
 // ===== TABS =====
 function switchTab(tab) {
-  ['upload', 'jadwal', 'laporan'].forEach(t => {
+  ['upload', 'jadwal', 'koreksi', 'laporan'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
     document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tab);
   });
   if (tab === 'jadwal') {
     loadSchedule();
+  }
+  if (tab === 'koreksi') {
+    populateKoreksiExams();
   }
 }
 
@@ -1438,6 +1493,299 @@ function openSheetsUrl() {
     return;
   }
   window.open(url, '_blank');
+}
+
+// ===== KOREKSI JAWABAN SISWA =====
+let currentKoreksiData = null;
+let currentStudentIdx = -1;
+
+async function populateKoreksiExams() {
+  const apiUrl = getApiUrl();
+  const sel = document.getElementById('koreksiExamSelect');
+  if (!apiUrl) return;
+
+  try {
+    const res = await fetch(`${apiUrl}?action=getSchedule`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Gagal memuat');
+
+    const list = data.schedule || [];
+    if (list.length === 0) {
+      sel.innerHTML = '<option value="">-- Belum ada ujian --</option>';
+      return;
+    }
+
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">-- Pilih Ujian / Mata Pelajaran --</option>' +
+      list.map(ex => `<option value="${escapeHtml(ex.id)}">${escapeHtml(ex.subject)} — Kelas ${escapeHtml(ex.kelas)} (${escapeHtml(ex.date)})</option>`).join('');
+
+    if (prev && list.some(x => x.id === prev)) {
+      sel.value = prev;
+      loadSubmissions();
+    } else if (list.length > 0) {
+      sel.value = list[0].id;
+      loadSubmissions();
+    }
+  } catch (err) {
+    sel.innerHTML = `<option value="">Error: ${escapeHtml(err.message)}</option>`;
+  }
+}
+
+async function loadSubmissions() {
+  const examId = document.getElementById('koreksiExamSelect').value;
+  const tbody = document.getElementById('koreksiTableBody');
+  const badge = document.getElementById('koreksiSummaryBadge');
+  closeKoreksiDetail();
+
+  if (!examId) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Pilih mata pelajaran di atas.</td></tr>';
+    badge.classList.add('hidden');
+    return;
+  }
+
+  const apiUrl = getApiUrl();
+  const password = sessionStorage.getItem(SESSION_PASS_KEY);
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:24px;">⏳ Memuat jawaban siswa...</td></tr>';
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'getSubmissions', password, examId })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Gagal memuat jawaban');
+
+    currentKoreksiData = data;
+    const subs = data.submissions || [];
+    badge.textContent = `${subs.length} Siswa`;
+    badge.classList.remove('hidden');
+
+    if (subs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">Belum ada siswa yang mengumpulkan ujian ini.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = subs.map((s, idx) => {
+      const hasFinal = s.nilaiAkhir !== '' && s.nilaiAkhir !== undefined;
+      const finalBadge = hasFinal
+        ? `<span class="badge-status badge-open">${escapeHtml(s.nilaiAkhir)}</span>`
+        : `<span class="badge-status badge-locked">Belum dinilai</span>`;
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(s.nama)}</strong></td>
+          <td>${escapeHtml(s.kelas)}</td>
+          <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(s.timestamp)}</td>
+          <td><strong>${s.pgCorrect}/${s.pgTotal}</strong> (${s.pgPercent}%)</td>
+          <td>${escapeHtml(s.isianScore || '-')}</td>
+          <td>${finalBadge}</td>
+          <td>
+            <button class="btn btn-primary btn-sm" onclick="openKoreksiDetail(${idx})">✏️ Koreksi</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger); padding:24px;">❌ ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+function openKoreksiDetail(idx) {
+  if (!currentKoreksiData || !currentKoreksiData.submissions[idx]) return;
+  currentStudentIdx = idx;
+
+  const s = currentKoreksiData.submissions[idx];
+  const exam = currentKoreksiData.exam || {};
+  const q = exam.questions || {};
+  const keys = exam.answerKeys || {};
+  const ans = s.answers || {};
+  const letters = ['a', 'b', 'c', 'd'];
+
+  document.getElementById('koreksiStudentTitle').textContent = `📝 Lembar Koreksi: ${s.nama} (Kelas ${s.kelas})`;
+
+  let html = `
+    <div class="summary-pills">
+      <span class="pill">📋 PG: ${s.pgCorrect}/${s.pgTotal} (${s.pgPercent}%)</span>
+      <span class="pill">✍️ Isian Sistem: ${escapeHtml(s.isianScore || '-')}</span>
+      <span class="pill">⏱️ Waktu: ${Math.floor((s.timeSpent || 0) / 60)} mnt ${(s.timeSpent || 0) % 60} dtk</span>
+    </div>
+  `;
+
+  // Detail PG (collapsible)
+  if (q.pg && q.pg.length > 0) {
+    html += `
+      <details style="margin-bottom:16px; border:1px solid var(--border); border-radius:10px; padding:10px 14px; background:#fafbfc;">
+        <summary style="cursor:pointer; font-weight:700; font-size:14px; color:var(--primary);">
+          📋 Detail Pilihan Ganda (${s.pgCorrect}/${s.pgTotal} benar) — klik untuk buka
+        </summary>
+        <div style="margin-top:10px;">
+    `;
+    q.pg.forEach((item, i) => {
+      const sIdx = ans.pg && ans.pg[i] !== undefined ? Number(ans.pg[i]) : -1;
+      const kIdx = keys.pg && keys.pg[i] !== undefined ? Number(keys.pg[i]) : 0;
+      const ok = sIdx === kIdx;
+      const sText = sIdx >= 0 && item.options[sIdx] ? `${letters[sIdx]}. ${item.options[sIdx]}` : '(tidak dijawab)';
+      const kText = item.options[kIdx] ? `${letters[kIdx]}. ${item.options[kIdx]}` : letters[kIdx];
+      html += `
+        <div style="padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
+          <div><strong>${i + 1}.</strong> ${escapeHtml(item.text)}</div>
+          <div style="margin-top:2px;">
+            Jawaban siswa: <span style="color:${ok ? 'var(--success)' : 'var(--danger)'}; font-weight:600;">${escapeHtml(sText)} ${ok ? '✅' : '❌'}</span>
+            ${!ok ? ` · Kunci: <strong style="color:var(--primary);">${escapeHtml(kText)}</strong>` : ''}
+          </div>
+        </div>
+      `;
+    });
+    html += `</div></details>`;
+  }
+
+  // Detail Isian
+  if (q.isian && q.isian.length > 0) {
+    html += `<div class="preview-section-title">II. Jawaban Isian (${q.isian.length} soal)</div>`;
+    q.isian.forEach((item, i) => {
+      const sVal = (ans.isian && ans.isian[i]) ? ans.isian[i] : '(tidak dijawab)';
+      const kVal = (keys.isian && keys.isian[i]) ? keys.isian[i] : '-';
+      html += `
+        <div class="preview-q">
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          <div class="form-grid" style="margin-top:8px;">
+            <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Jawaban Siswa</div>
+              <div style="font-size:14px; font-weight:600; margin-top:4px;">${escapeHtml(sVal)}</div>
+            </div>
+            <div style="background:var(--primary-bg); border:1px solid #ccebd9; border-radius:8px; padding:10px;">
+              <div style="font-size:11px; font-weight:700; color:var(--primary); text-transform:uppercase;">Kunci Jawaban Guru</div>
+              <div style="font-size:14px; font-weight:600; color:var(--primary-dark); margin-top:4px;">${escapeHtml(kVal)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // Detail Uraian
+  if (q.uraian && q.uraian.length > 0) {
+    html += `<div class="preview-section-title">III. Jawaban Uraian (${q.uraian.length} soal)</div>`;
+    q.uraian.forEach((item, i) => {
+      const sVal = (ans.uraian && ans.uraian[i]) ? ans.uraian[i] : '(tidak dijawab)';
+      const kVal = (keys.uraian && keys.uraian[i]) ? keys.uraian[i] : '-';
+      html += `
+        <div class="preview-q">
+          <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          <div class="form-grid" style="margin-top:8px;">
+            <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Jawaban Siswa</div>
+              <div style="font-size:14px; white-space:pre-line; margin-top:4px;">${escapeHtml(sVal)}</div>
+            </div>
+            <div style="background:var(--primary-bg); border:1px solid #ccebd9; border-radius:8px; padding:10px;">
+              <div style="font-size:11px; font-weight:700; color:var(--primary); text-transform:uppercase;">Kunci / Pedoman Guru</div>
+              <div style="font-size:14px; white-space:pre-line; color:var(--primary-dark); margin-top:4px;">${escapeHtml(kVal)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // Form Input Nilai Guru
+  html += `
+    <div style="margin-top:20px; padding:18px; background:var(--primary-bg); border:1.5px solid #ccebd9; border-radius:12px;">
+      <div style="font-weight:700; font-size:15px; color:var(--primary-dark); margin-bottom:12px;">✅ Input Penilaian Guru</div>
+      <div class="form-grid">
+        <div>
+          <label class="field-label">Nilai PG (Otomatis)</label>
+          <input type="number" id="gradePgInput" value="${s.pgPercent}" readonly style="background:#eef2f6;">
+        </div>
+        <div>
+          <label class="field-label">Nilai Isian (0 - 100)</label>
+          <input type="number" id="gradeIsianInput" min="0" max="100" value="${escapeHtml(s.manualIsianScore)}" placeholder="Isi nilai 0-100" oninput="autoCalcFinalScore()">
+        </div>
+        <div>
+          <label class="field-label">Nilai Uraian (0 - 100)</label>
+          <input type="number" id="gradeUraianInput" min="0" max="100" value="${escapeHtml(s.manualUraianScore)}" placeholder="Isi nilai 0-100" oninput="autoCalcFinalScore()">
+        </div>
+        <div>
+          <label class="field-label">Nilai Akhir (0 - 100)</label>
+          <input type="number" id="gradeFinalInput" min="0" max="100" value="${escapeHtml(s.nilaiAkhir)}" placeholder="Otomatis / isi manual">
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <label class="field-label">Catatan Guru (Opsional)</label>
+        <input type="text" id="gradeNoteInput" value="${escapeHtml(s.catatanGuru)}" placeholder="Misal: Tulisan rapi, tingkatkan ketelitian!">
+      </div>
+      <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary" id="btnSaveGrade" onclick="saveStudentGrade(${s.rowIndex})">💾 Simpan Nilai ke Google Sheets</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('koreksiDetailBody').innerHTML = html;
+  const card = document.getElementById('koreksiDetailCard');
+  card.classList.remove('hidden');
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function autoCalcFinalScore() {
+  const pg = parseFloat(document.getElementById('gradePgInput').value);
+  const isian = parseFloat(document.getElementById('gradeIsianInput').value);
+  const uraian = parseFloat(document.getElementById('gradeUraianInput').value);
+
+  const vals = [pg];
+  if (!isNaN(isian)) vals.push(isian);
+  if (!isNaN(uraian)) vals.push(uraian);
+
+  const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  document.getElementById('gradeFinalInput').value = avg;
+}
+
+function closeKoreksiDetail() {
+  document.getElementById('koreksiDetailCard').classList.add('hidden');
+  currentStudentIdx = -1;
+}
+
+async function saveStudentGrade(rowIndex) {
+  const examId = document.getElementById('koreksiExamSelect').value;
+  const apiUrl = getApiUrl();
+  const password = sessionStorage.getItem(SESSION_PASS_KEY);
+
+  const manualIsianScore = document.getElementById('gradeIsianInput').value;
+  const manualUraianScore = document.getElementById('gradeUraianInput').value;
+  const nilaiAkhir = document.getElementById('gradeFinalInput').value;
+  const catatanGuru = document.getElementById('gradeNoteInput').value.trim();
+
+  const btn = document.getElementById('btnSaveGrade');
+  btn.disabled = true;
+  btn.textContent = '⏳ Menyimpan...';
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        action: 'saveGrade',
+        password,
+        examId,
+        rowIndex,
+        manualIsianScore,
+        manualUraianScore,
+        nilaiAkhir,
+        catatanGuru
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Nilai berhasil disimpan ke Google Sheets!');
+      loadSubmissions();
+    } else {
+      showToast('Gagal menyimpan: ' + (data.error || 'Error'), 'error');
+    }
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Simpan Nilai ke Google Sheets';
+  }
 }
 </script>
 

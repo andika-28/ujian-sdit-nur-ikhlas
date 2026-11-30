@@ -122,6 +122,12 @@ function doPost(e) {
       case "deleteExam":
         return handleDeleteExam(body);
 
+      case "getSubmissions":
+        return handleGetSubmissions(body);
+
+      case "saveGrade":
+        return handleSaveGrade(body);
+
       default:
         return jsonResponse({ success: false, error: "Action tidak dikenali: " + action });
     }
@@ -572,6 +578,152 @@ function handleDeleteExam(body) {
 
   // Hapus baris
   sheet.deleteRow(deletedRow);
+
+  return jsonResponse({ success: true });
+}
+
+
+// ============================================================
+//  HANDLER: GET SUBMISSIONS (Admin - Koreksi Jawaban)
+// ============================================================
+
+function handleGetSubmissions(body) {
+  var config = getConfig();
+  if (body.password !== config.adminPassword) {
+    return jsonResponse({ success: false, error: "Password admin salah" });
+  }
+  if (!body.examId) {
+    return jsonResponse({ success: false, error: "Field 'examId' diperlukan" });
+  }
+
+  var schedSheet = getOrCreateSheet("Schedule", [
+    "id", "subject", "kelas", "date", "startTime", "endTime",
+    "duration", "totalQuestions", "questionsJson", "answersJson"
+  ]);
+  var schedData = schedSheet.getDataRange().getValues();
+  var examRow = null;
+
+  for (var i = 1; i < schedData.length; i++) {
+    if (String(schedData[i][0]) === body.examId) {
+      examRow = schedData[i];
+      break;
+    }
+  }
+  if (!examRow) {
+    return jsonResponse({ success: false, error: "Ujian tidak ditemukan: " + body.examId });
+  }
+
+  var subject = String(examRow[1]);
+  var questions = {};
+  var answerKeys = {};
+  try { questions = JSON.parse(examRow[8]); } catch (e) {}
+  try { answerKeys = JSON.parse(examRow[9]); } catch (e) {}
+
+  var responseSheetName = "Responses_" + subject.replace(/\s+/g, "_");
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var respSheet = ss.getSheetByName(responseSheetName);
+
+  if (!respSheet) {
+    return jsonResponse({
+      success: true,
+      exam: { id: body.examId, subject: subject, kelas: String(examRow[2]), questions: questions, answerKeys: answerKeys },
+      submissions: []
+    });
+  }
+
+  var data = respSheet.getDataRange().getValues();
+  var submissions = [];
+
+  for (var r = 1; r < data.length; r++) {
+    var row = data[r];
+    if (!row[1]) continue;
+    if (String(row[3]) !== body.examId) continue;
+
+    var parsedAns = { pg: [], isian: [], uraian: [] };
+    try { parsedAns = JSON.parse(row[8]); } catch (e) {}
+
+    var ts = row[0] instanceof Date
+      ? Utilities.formatDate(row[0], TIMEZONE, "yyyy-MM-dd HH:mm:ss")
+      : String(row[0]);
+
+    submissions.push({
+      rowIndex: r + 1,
+      timestamp: ts,
+      nama: String(row[1]),
+      kelas: String(row[2]),
+      pgCorrect: Number(row[4] || 0),
+      pgTotal: Number(row[5] || 0),
+      pgPercent: Number(row[6] || 0),
+      timeSpent: Number(row[7] || 0),
+      answers: parsedAns,
+      isianScore: row.length > 9 ? String(row[9] || "") : "",
+      manualIsianScore: row.length > 12 ? String(row[12] || "") : "",
+      manualUraianScore: row.length > 13 ? String(row[13] || "") : "",
+      nilaiAkhir: row.length > 14 ? String(row[14] || "") : "",
+      catatanGuru: row.length > 15 ? String(row[15] || "") : ""
+    });
+  }
+
+  return jsonResponse({
+    success: true,
+    exam: { id: body.examId, subject: subject, kelas: String(examRow[2]), questions: questions, answerKeys: answerKeys },
+    submissions: submissions
+  });
+}
+
+
+// ============================================================
+//  HANDLER: SAVE GRADE (Admin - Simpan Nilai Koreksi)
+// ============================================================
+
+function handleSaveGrade(body) {
+  var config = getConfig();
+  if (body.password !== config.adminPassword) {
+    return jsonResponse({ success: false, error: "Password admin salah" });
+  }
+  if (!body.examId || !body.rowIndex) {
+    return jsonResponse({ success: false, error: "Field 'examId' dan 'rowIndex' diperlukan" });
+  }
+
+  var schedSheet = getOrCreateSheet("Schedule", [
+    "id", "subject", "kelas", "date", "startTime", "endTime",
+    "duration", "totalQuestions", "questionsJson", "answersJson"
+  ]);
+  var schedData = schedSheet.getDataRange().getValues();
+  var subject = "";
+  for (var i = 1; i < schedData.length; i++) {
+    if (String(schedData[i][0]) === body.examId) {
+      subject = String(schedData[i][1]);
+      break;
+    }
+  }
+  if (!subject) {
+    return jsonResponse({ success: false, error: "Ujian tidak ditemukan" });
+  }
+
+  var responseSheetName = "Responses_" + subject.replace(/\s+/g, "_");
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var respSheet = ss.getSheetByName(responseSheetName);
+  if (!respSheet) {
+    return jsonResponse({ success: false, error: "Sheet jawaban tidak ditemukan" });
+  }
+
+  // Pastikan header kolom penilaian ada di kolom 13-16 (M-P)
+  var headerRange = respSheet.getRange(1, 1, 1, 16);
+  var headers = headerRange.getValues()[0];
+  if (!headers[9]) respSheet.getRange(1, 10).setValue("isianScore");
+  if (!headers[10]) respSheet.getRange(1, 11).setValue("jawabanIsian");
+  if (!headers[11]) respSheet.getRange(1, 12).setValue("jawabanUraian");
+  respSheet.getRange(1, 13).setValue("nilaiIsianGuru");
+  respSheet.getRange(1, 14).setValue("nilaiUraianGuru");
+  respSheet.getRange(1, 15).setValue("nilaiAkhir");
+  respSheet.getRange(1, 16).setValue("catatanGuru");
+
+  var rIdx = Number(body.rowIndex);
+  respSheet.getRange(rIdx, 13).setValue(body.manualIsianScore !== undefined ? body.manualIsianScore : "");
+  respSheet.getRange(rIdx, 14).setValue(body.manualUraianScore !== undefined ? body.manualUraianScore : "");
+  respSheet.getRange(rIdx, 15).setValue(body.nilaiAkhir !== undefined ? body.nilaiAkhir : "");
+  respSheet.getRange(rIdx, 16).setValue(body.catatanGuru || "");
 
   return jsonResponse({ success: true });
 }
