@@ -607,7 +607,10 @@ function selectPG(qIdx, optIdx) {
   const prev = answers.pg[qIdx];
   answers.pg[qIdx] = optIdx;
   // Update UI
-  for (let o = 0; o < 4; o++) {
+  const optCount = (currentExam && currentExam.questions && currentExam.questions.pg[qIdx])
+    ? currentExam.questions.pg[qIdx].options.length
+    : 4;
+  for (let o = 0; o < optCount; o++) {
     const el = document.getElementById(`pg-${qIdx}-${o}`);
     if (el) el.classList.toggle('selected', o === optIdx);
   }
