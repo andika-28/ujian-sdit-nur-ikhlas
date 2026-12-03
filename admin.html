@@ -948,12 +948,12 @@ function parseFromPastedText() {
   handleParsedRawText(txt);
 }
 
-function htmlToExamText(html) {
+function htmlToExamText(html, extractedImages = []) {
   const root = document.createElement('div');
   root.innerHTML = html;
 
   const lines = [];
-  function walk(node, olDepth = 0, olCounter = null) {
+  function walk(node, olDepth = 0) {
     if (node.nodeType === Node.TEXT_NODE) {
       return node.textContent;
     }
@@ -962,13 +962,22 @@ function htmlToExamText(html) {
     const tag = node.tagName.toUpperCase();
     if (tag === 'BR') return '\n';
 
+    if (tag === 'IMG') {
+      const src = node.getAttribute('src') || '';
+      if (src.startsWith('data:image')) {
+        const imgIdx = extractedImages.length;
+        extractedImages.push(src);
+        return ` [[IMG_${imgIdx}]] `;
+      }
+      return '';
+    }
+
     if (tag === 'OL') {
       let idx = 1;
       for (const child of node.children) {
         if (child.tagName.toUpperCase() === 'LI') {
           const prefix = olDepth === 0 ? `${idx}. ` : `${'abcd'[idx - 1] || idx}. `;
           let liText = '';
-          let subLines = [];
           for (const sub of child.childNodes) {
             if (sub.nodeType === Node.ELEMENT_NODE && (sub.tagName.toUpperCase() === 'OL' || sub.tagName.toUpperCase() === 'UL')) {
               walk(sub, olDepth + 1);
@@ -978,7 +987,6 @@ function htmlToExamText(html) {
           }
           const clean = liText.replace(/\s+/g, ' ').trim();
           if (clean) {
-            // Jika teks sudah punya nomor/huruf di awal, jangan gandakan
             const alreadyPrefixed = olDepth === 0
               ? /^\d+\s*[\.\)]/.test(clean)
               : /^[a-dA-D]\s*[\.\)]/.test(clean);
@@ -1031,14 +1039,59 @@ function htmlToExamText(html) {
   return lines.join('\n');
 }
 
-function handleParsedRawText(rawText) {
+function compressImageDataUrl(dataUrl, maxWidth = 440, quality = 0.65) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width;
+      let h = img.height;
+      if (w > maxWidth) {
+        h = Math.round((h * maxWidth) / w);
+        w = maxWidth;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => reject(new Error('Gagal memproses gambar'));
+    img.src = dataUrl;
+  });
+}
+
+async function attachDocxImages(parsed, extractedImages) {
+  if (!extractedImages || extractedImages.length === 0) return;
+  const sections = ['pg', 'isian', 'uraian'];
+  for (const sec of sections) {
+    for (const item of parsed[sec]) {
+      const m = item.text.match(/\[\[IMG_(\d+)\]\]/);
+      if (m) {
+        const imgIdx = parseInt(m[1], 10);
+        if (extractedImages[imgIdx]) {
+          try {
+            item.image = await compressImageDataUrl(extractedImages[imgIdx]);
+          } catch (e) { /* skip invalid image */ }
+        }
+        item.text = item.text.replace(/\[\[IMG_\d+\]\]/g, '').replace(/\s+/g, ' ').trim();
+      }
+    }
+  }
+}
+
+async function handleParsedRawText(rawText, extractedImages = []) {
   const parsed = parseExamText(rawText);
   if (parsed.pg.length === 0 && parsed.isian.length === 0 && parsed.uraian.length === 0) {
-    document.getElementById('pasteTextInput').value = rawText;
+    document.getElementById('pasteTextInput').value = rawText.replace(/\[\[IMG_\d+\]\]/g, '');
     document.getElementById('pasteBoxWrap').classList.remove('hidden');
     showToast('Soal belum terdeteksi otomatis. Teks mentah ditampilkan di kotak Paste agar bisa dicek/dirapikan.', 'warning');
     return;
   }
+
+  await attachDocxImages(parsed, extractedImages);
 
   parsedExamData = parsed;
   renderPreview(parsed);
@@ -1065,8 +1118,9 @@ async function processDocxFile(file) {
   try {
     const arrayBuffer = await file.arrayBuffer();
     const result = await mammoth.convertToHtml({ arrayBuffer });
-    const rawText = htmlToExamText(result.value);
-    handleParsedRawText(rawText);
+    const extractedImages = [];
+    const rawText = htmlToExamText(result.value, extractedImages);
+    await handleParsedRawText(rawText, extractedImages);
   } catch (err) {
     console.error(err);
     showToast('Gagal membaca file DOCX: ' + err.message, 'error');
@@ -1079,6 +1133,8 @@ function clearParsed() {
   document.getElementById('selectedFileBadge').classList.add('hidden');
   document.getElementById('previewCard').classList.add('hidden');
   document.getElementById('schedulePublishCard').classList.add('hidden');
+  document.getElementById('previewCardTitle').textContent = '2. Preview & Edit Soal';
+  document.getElementById('btnPublish').textContent = '📅 Publish Ujian ke Portal Siswa';
 }
 
 // ===== ROBUST DOCX EXAM PARSER =====
@@ -1316,15 +1372,30 @@ function renderPreview(data) {
   const letters = ['a', 'b', 'c', 'd'];
   let html = '';
 
+  function renderImageUploader(sec, i, imgData) {
+    const inputId = `imgUpload-${sec}-${i}`;
+    return `
+      <div style="margin:8px 0 10px;">
+        <input type="file" id="${inputId}" accept="image/*" class="hidden" onchange="uploadQuestionImage('${sec}', ${i}, this)">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${inputId}').click()">🖼️ ${imgData ? 'Ganti Gambar' : 'Upload Gambar Soal'}</button>
+          ${imgData ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeQuestionImage('${sec}', ${i})">🗑️ Hapus Gambar</button>` : ''}
+        </div>
+        ${imgData ? `<div style="margin-top:8px;"><img src="${imgData}" alt="Gambar soal" style="max-width:280px;max-height:180px;border-radius:10px;border:1px solid var(--border);object-fit:contain;background:#fff;"></div>` : ''}
+      </div>
+    `;
+  }
+
   if (data.pg.length > 0) {
-    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit teks soal, opsi, & klik opsi untuk kunci)</span></div>`;
+    html += `<div class="preview-section-title">I. Pilihan Ganda (${data.pg.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal, upload gambar, opsi, & klik opsi untuk kunci)</span></div>`;
     data.pg.forEach((q, i) => {
       html += `
         <div class="preview-q">
-          <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
+          <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;">
             <strong style="padding-top:8px;">${i + 1}.</strong>
             <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.pg[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
           </div>
+          ${renderImageUploader('pg', i, q.image)}
           <div class="preview-opts">
             ${q.options.map((opt, j) => `
               <div class="preview-opt ${j === q.answer ? 'correct' : ''}" style="display:flex;align-items:center;gap:6px;">
@@ -1339,7 +1410,7 @@ function renderPreview(data) {
   }
 
   if (data.isian.length > 0) {
-    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal & kunci jawaban)</span></div>`;
+    html += `<div class="preview-section-title">II. Isian (${data.isian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal, upload gambar, & kunci jawaban)</span></div>`;
     data.isian.forEach((q, i) => {
       html += `
         <div class="preview-q">
@@ -1347,6 +1418,7 @@ function renderPreview(data) {
             <strong style="padding-top:8px;">${i + 1}.</strong>
             <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.isian[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
           </div>
+          ${renderImageUploader('isian', i, q.image)}
           <div style="margin-top:8px;">
             <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci Jawaban Isian ${i + 1}:</label>
             <input type="text" value="${escapeHtml(q.answer || '')}" placeholder="Ketik kunci jawaban isian di sini..." oninput="parsedExamData.isian[${i}].answer = this.value">
@@ -1357,7 +1429,7 @@ function renderPreview(data) {
   }
 
   if (data.uraian.length > 0) {
-    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal & kunci jawaban)</span></div>`;
+    html += `<div class="preview-section-title">III. Uraian (${data.uraian.length} soal) <span style="font-weight:400; font-size:12px; color:var(--text-muted);">(bisa edit soal, upload gambar, & kunci jawaban)</span></div>`;
     data.uraian.forEach((q, i) => {
       html += `
         <div class="preview-q">
@@ -1365,6 +1437,7 @@ function renderPreview(data) {
             <strong style="padding-top:8px;">${i + 1}.</strong>
             <textarea rows="2" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;" oninput="parsedExamData.uraian[${i}].text = this.value">${escapeHtml(q.text)}</textarea>
           </div>
+          ${renderImageUploader('uraian', i, q.image)}
           <div style="margin-top:8px;">
             <label class="field-label" style="font-size:12px; color:var(--primary);">🔑 Kunci / Pedoman Jawaban Uraian ${i + 1}:</label>
             <textarea rows="2" placeholder="Ketik kunci jawaban uraian di sini..." style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit; font-size:13px;" oninput="parsedExamData.uraian[${i}].answer = this.value">${escapeHtml(q.answer || '')}</textarea>
@@ -1375,6 +1448,34 @@ function renderPreview(data) {
   }
 
   document.getElementById('previewContent').innerHTML = html;
+}
+
+function uploadQuestionImage(sec, idx, inputEl) {
+  const file = inputEl.files && inputEl.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('Harap pilih file gambar (JPG, PNG, atau WEBP)', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const compressed = await compressImageDataUrl(e.target.result, 440, 0.65);
+      parsedExamData[sec][idx].image = compressed;
+      renderPreview(parsedExamData);
+      showToast('Gambar berhasil ditambahkan ke soal!');
+    } catch (err) {
+      showToast('Gagal memproses gambar: ' + err.message, 'error');
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeQuestionImage(sec, idx) {
+  if (!parsedExamData || !parsedExamData[sec][idx]) return;
+  parsedExamData[sec][idx].image = '';
+  renderPreview(parsedExamData);
+  showToast('Gambar soal dihapus');
 }
 
 function setPgKey(qIdx, optIdx) {
@@ -1438,11 +1539,18 @@ async function publishExam() {
         isian: document.getElementById('instIsian').value.trim(),
         uraian: document.getElementById('instUraian').value.trim()
       },
-      pg: parsedExamData.pg.map(q => ({ num: q.num, text: q.text, options: q.options, answer: q.answer })),
-      isian: parsedExamData.isian.map(q => ({ num: q.num, text: q.text, answer: q.answer })),
-      uraian: parsedExamData.uraian.map(q => ({ num: q.num, text: q.text, answer: q.answer }))
+      pg: parsedExamData.pg.map(q => ({ num: q.num, text: q.text, options: q.options, answer: q.answer, image: q.image || '' })),
+      isian: parsedExamData.isian.map(q => ({ num: q.num, text: q.text, answer: q.answer, image: q.image || '' })),
+      uraian: parsedExamData.uraian.map(q => ({ num: q.num, text: q.text, answer: q.answer, image: q.image || '' }))
     }
   };
+
+  if (JSON.stringify(payload.questions).length > 48000) {
+    showToast('Total ukuran gambar terlalu besar untuk 1 ujian Google Sheets (maks ~48KB). Kurangi jumlah gambar pada ujian ini.', 'error');
+    btn.disabled = false;
+    btn.textContent = '📅 Publish Ujian ke Portal Siswa';
+    return;
+  }
 
   try {
     const res = await fetch(apiUrl, {
@@ -1561,6 +1669,7 @@ async function tinjauExam(id) {
         const kIdx = keys.pg && keys.pg[i] !== undefined ? Number(keys.pg[i]) : Number(item.answer || 0);
         html += `<div class="preview-q">
           <div class="preview-q-title">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:6px 0 8px;"><img src="${item.image}" style="max-width:260px;max-height:170px;border-radius:8px;border:1px solid var(--border);"></div>` : ''}
           <div class="preview-opts">
             ${(item.options || []).map((opt, j) => `<div class="preview-opt ${j === kIdx ? 'correct' : ''}">${letters[j]}. ${escapeHtml(opt)} ${j === kIdx ? '✅' : ''}</div>`).join('')}
           </div>
@@ -1575,6 +1684,7 @@ async function tinjauExam(id) {
         const kVal = (keys.isian && keys.isian[i]) || item.answer || '';
         html += `<div class="preview-q">
           <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:6px 0 8px;"><img src="${item.image}" style="max-width:260px;max-height:170px;border-radius:8px;border:1px solid var(--border);"></div>` : ''}
           ${kVal ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(kVal)}</div>` : ''}
         </div>`;
       });
@@ -1587,6 +1697,7 @@ async function tinjauExam(id) {
         const kVal = (keys.uraian && keys.uraian[i]) || item.answer || '';
         html += `<div class="preview-q">
           <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:6px 0 8px;"><img src="${item.image}" style="max-width:260px;max-height:170px;border-radius:8px;border:1px solid var(--border);"></div>` : ''}
           ${kVal ? `<div class="preview-key">🔑 Kunci: ${escapeHtml(kVal)}</div>` : ''}
         </div>`;
       });
@@ -1636,17 +1747,20 @@ async function editExam(id) {
         text: item.text || '',
         options: item.options || ['-', '-', '-', '-'],
         answer: keys.pg && keys.pg[i] !== undefined ? Number(keys.pg[i]) : Number(item.answer || 0),
+        image: item.image || '',
         hasKey: true
       })),
       isian: (q.isian || []).map((item, i) => ({
         num: item.num || i + 1,
         text: item.text || '',
-        answer: (keys.isian && keys.isian[i]) || item.answer || ''
+        answer: (keys.isian && keys.isian[i]) || item.answer || '',
+        image: item.image || ''
       })),
       uraian: (q.uraian || []).map((item, i) => ({
         num: item.num || i + 1,
         text: item.text || '',
-        answer: (keys.uraian && keys.uraian[i]) || item.answer || ''
+        answer: (keys.uraian && keys.uraian[i]) || item.answer || '',
+        image: item.image || ''
       }))
     };
 
@@ -1803,6 +1917,8 @@ async function loadSubmissions() {
   }
 }
 
+let currentGradingDetail = { isian: [], uraian: [] };
+
 function openKoreksiDetail(idx) {
   if (!currentKoreksiData || !currentKoreksiData.submissions[idx]) return;
   currentStudentIdx = idx;
@@ -1814,12 +1930,20 @@ function openKoreksiDetail(idx) {
   const ans = s.answers || {};
   const letters = ['a', 'b', 'c', 'd'];
 
+  const isianLen = (q.isian || []).length;
+  const uraianLen = (q.uraian || []).length;
+  const savedDetail = s.detailKoreksi || {};
+  currentGradingDetail = {
+    isian: Array.from({ length: isianLen }, (_, i) => (savedDetail.isian && savedDetail.isian[i] !== undefined) ? savedDetail.isian[i] : null),
+    uraian: Array.from({ length: uraianLen }, (_, i) => (savedDetail.uraian && savedDetail.uraian[i] !== undefined) ? savedDetail.uraian[i] : null)
+  };
+
   document.getElementById('koreksiStudentTitle').textContent = `📝 Lembar Koreksi: ${s.nama} (Kelas ${s.kelas})`;
 
   let html = `
     <div class="summary-pills">
       <span class="pill">📋 PG (Otomatis): ${s.pgCorrect}/${s.pgTotal} (${s.pgPercent}%)</span>
-      <span class="pill warn">✍️ Isian & Uraian: Periksa Manual Guru</span>
+      <span class="pill warn">✍️ Klik Benar / Salah pada Isian & Uraian di bawah</span>
       <span class="pill">⏱️ Waktu: ${Math.floor((s.timeSpent || 0) / 60)} mnt ${(s.timeSpent || 0) % 60} dtk</span>
     </div>
   `;
@@ -1842,6 +1966,7 @@ function openKoreksiDetail(idx) {
       html += `
         <div style="padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
           <div><strong>${i + 1}.</strong> ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:4px 0;"><img src="${item.image}" style="max-width:180px;max-height:120px;border-radius:6px;border:1px solid var(--border);"></div>` : ''}
           <div style="margin-top:2px;">
             Jawaban siswa: <span style="color:${ok ? 'var(--success)' : 'var(--danger)'}; font-weight:600;">${escapeHtml(sText)} ${ok ? '✅' : '❌'}</span>
             ${!ok ? ` · Kunci: <strong style="color:var(--primary);">${escapeHtml(kText)}</strong>` : ''}
@@ -1852,15 +1977,17 @@ function openKoreksiDetail(idx) {
     html += `</div></details>`;
   }
 
-  // Detail Isian
+  // Detail Isian dengan tombol Benar / Salah
   if (q.isian && q.isian.length > 0) {
     html += `<div class="preview-section-title">II. Jawaban Isian (${q.isian.length} soal)</div>`;
     q.isian.forEach((item, i) => {
       const sVal = (ans.isian && ans.isian[i]) ? ans.isian[i] : '(tidak dijawab)';
       const kVal = (keys.isian && keys.isian[i]) ? keys.isian[i] : '-';
+      const mark = currentGradingDetail.isian[i];
       html += `
-        <div class="preview-q">
+        <div class="preview-q" id="koreksi-isian-card-${i}">
           <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:6px 0;"><img src="${item.image}" style="max-width:220px;max-height:140px;border-radius:8px;border:1px solid var(--border);"></div>` : ''}
           <div class="form-grid" style="margin-top:8px;">
             <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px;">
               <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Jawaban Siswa</div>
@@ -1871,20 +1998,27 @@ function openKoreksiDetail(idx) {
               <div style="font-size:14px; font-weight:600; color:var(--primary-dark); margin-top:4px;">${escapeHtml(kVal)}</div>
             </div>
           </div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Penilaian Guru:</span>
+            <button type="button" id="btn-isian-${i}-1" class="btn btn-sm" onclick="markIsian(${i}, 1)" style="${mark === 1 ? 'background:var(--success);color:#fff;border:1.5px solid var(--success);' : 'background:#fff;color:var(--text);border:1.5px solid var(--border);'}">✅ Benar</button>
+            <button type="button" id="btn-isian-${i}-0" class="btn btn-sm" onclick="markIsian(${i}, 0)" style="${mark === 0 ? 'background:var(--danger);color:#fff;border:1.5px solid var(--danger);' : 'background:#fff;color:var(--text);border:1.5px solid var(--border);'}">❌ Salah</button>
+          </div>
         </div>
       `;
     });
   }
 
-  // Detail Uraian
+  // Detail Uraian dengan tombol Benar / Sebagian / Salah
   if (q.uraian && q.uraian.length > 0) {
     html += `<div class="preview-section-title">III. Jawaban Uraian (${q.uraian.length} soal)</div>`;
     q.uraian.forEach((item, i) => {
       const sVal = (ans.uraian && ans.uraian[i]) ? ans.uraian[i] : '(tidak dijawab)';
       const kVal = (keys.uraian && keys.uraian[i]) ? keys.uraian[i] : '-';
+      const mark = currentGradingDetail.uraian[i];
       html += `
-        <div class="preview-q">
+        <div class="preview-q" id="koreksi-uraian-card-${i}">
           <div class="preview-q-title" style="white-space:pre-line;">${i + 1}. ${escapeHtml(item.text)}</div>
+          ${item.image ? `<div style="margin:6px 0;"><img src="${item.image}" style="max-width:220px;max-height:140px;border-radius:8px;border:1px solid var(--border);"></div>` : ''}
           <div class="form-grid" style="margin-top:8px;">
             <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px;">
               <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Jawaban Siswa</div>
@@ -1894,6 +2028,12 @@ function openKoreksiDetail(idx) {
               <div style="font-size:11px; font-weight:700; color:var(--primary); text-transform:uppercase;">Kunci / Pedoman Guru</div>
               <div style="font-size:14px; white-space:pre-line; color:var(--primary-dark); margin-top:4px;">${escapeHtml(kVal)}</div>
             </div>
+          </div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Penilaian Guru:</span>
+            <button type="button" id="btn-uraian-${i}-1" class="btn btn-sm" onclick="markUraian(${i}, 1)" style="${mark === 1 ? 'background:var(--success);color:#fff;border:1.5px solid var(--success);' : 'background:#fff;color:var(--text);border:1.5px solid var(--border);'}">✅ Benar</button>
+            <button type="button" id="btn-uraian-${i}-05" class="btn btn-sm" onclick="markUraian(${i}, 0.5)" style="${mark === 0.5 ? 'background:var(--accent);color:#fff;border:1.5px solid var(--accent);' : 'background:#fff;color:var(--text);border:1.5px solid var(--border);'}">🟡 Sebagian (50%)</button>
+            <button type="button" id="btn-uraian-${i}-0" class="btn btn-sm" onclick="markUraian(${i}, 0)" style="${mark === 0 ? 'background:var(--danger);color:#fff;border:1.5px solid var(--danger);' : 'background:#fff;color:var(--text);border:1.5px solid var(--border);'}">❌ Salah</button>
           </div>
         </div>
       `;
@@ -1911,11 +2051,11 @@ function openKoreksiDetail(idx) {
         </div>
         <div>
           <label class="field-label">Nilai Isian (0 - 100)</label>
-          <input type="number" id="gradeIsianInput" min="0" max="100" value="${escapeHtml(s.manualIsianScore)}" placeholder="Isi nilai 0-100" oninput="autoCalcFinalScore()">
+          <input type="number" id="gradeIsianInput" min="0" max="100" value="${escapeHtml(s.manualIsianScore)}" placeholder="Otomatis dari Benar/Salah atau isi manual" oninput="autoCalcFinalScore()">
         </div>
         <div>
           <label class="field-label">Nilai Uraian (0 - 100)</label>
-          <input type="number" id="gradeUraianInput" min="0" max="100" value="${escapeHtml(s.manualUraianScore)}" placeholder="Isi nilai 0-100" oninput="autoCalcFinalScore()">
+          <input type="number" id="gradeUraianInput" min="0" max="100" value="${escapeHtml(s.manualUraianScore)}" placeholder="Otomatis dari Benar/Salah atau isi manual" oninput="autoCalcFinalScore()">
         </div>
         <div>
           <label class="field-label">Nilai Akhir (0 - 100)</label>
@@ -1938,17 +2078,60 @@ function openKoreksiDetail(idx) {
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function setBtnMarkStyle(btn, active, colorVar) {
+  if (!btn) return;
+  if (active) {
+    btn.style.background = `var(${colorVar})`;
+    btn.style.color = '#fff';
+    btn.style.border = `1.5px solid var(${colorVar})`;
+  } else {
+    btn.style.background = '#fff';
+    btn.style.color = 'var(--text)';
+    btn.style.border = '1.5px solid var(--border)';
+  }
+}
+
+function markIsian(idx, val) {
+  currentGradingDetail.isian[idx] = val;
+  setBtnMarkStyle(document.getElementById(`btn-isian-${idx}-1`), val === 1, '--success');
+  setBtnMarkStyle(document.getElementById(`btn-isian-${idx}-0`), val === 0, '--danger');
+
+  const total = currentGradingDetail.isian.length;
+  if (total > 0) {
+    const sum = currentGradingDetail.isian.reduce((acc, v) => acc + (v === 1 ? 1 : 0), 0);
+    document.getElementById('gradeIsianInput').value = Math.round((sum / total) * 100);
+    autoCalcFinalScore();
+  }
+}
+
+function markUraian(idx, val) {
+  currentGradingDetail.uraian[idx] = val;
+  setBtnMarkStyle(document.getElementById(`btn-uraian-${idx}-1`), val === 1, '--success');
+  setBtnMarkStyle(document.getElementById(`btn-uraian-${idx}-05`), val === 0.5, '--accent');
+  setBtnMarkStyle(document.getElementById(`btn-uraian-${idx}-0`), val === 0, '--danger');
+
+  const total = currentGradingDetail.uraian.length;
+  if (total > 0) {
+    const sum = currentGradingDetail.uraian.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
+    document.getElementById('gradeUraianInput').value = Math.round((sum / total) * 100);
+    autoCalcFinalScore();
+  }
+}
+
 function autoCalcFinalScore() {
   const pg = parseFloat(document.getElementById('gradePgInput').value);
   const isian = parseFloat(document.getElementById('gradeIsianInput').value);
   const uraian = parseFloat(document.getElementById('gradeUraianInput').value);
 
-  const vals = [pg];
+  const vals = [];
+  if (!isNaN(pg) && document.getElementById('gradePgInput').value !== '') vals.push(pg);
   if (!isNaN(isian)) vals.push(isian);
   if (!isNaN(uraian)) vals.push(uraian);
 
-  const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-  document.getElementById('gradeFinalInput').value = avg;
+  if (vals.length > 0) {
+    const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    document.getElementById('gradeFinalInput').value = avg;
+  }
 }
 
 function closeKoreksiDetail() {
@@ -1982,7 +2165,8 @@ async function saveStudentGrade(rowIndex) {
         manualIsianScore,
         manualUraianScore,
         nilaiAkhir,
-        catatanGuru
+        catatanGuru,
+        detailKoreksi: currentGradingDetail
       })
     });
     const data = await res.json();

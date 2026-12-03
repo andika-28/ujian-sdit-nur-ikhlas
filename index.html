@@ -543,6 +543,10 @@ function renderQuestions(q) {
     </div>`;
   }
 
+  const renderQImg = (img) => img
+    ? `<div style="padding-left:40px;margin:8px 0 12px;"><img src="${img}" alt="Gambar soal" style="max-width:100%;max-height:280px;border-radius:10px;border:1px solid var(--border);object-fit:contain;background:#fff;"></div>`
+    : '';
+
   // PG
   if (q.pg && q.pg.length) {
     const pgCmd = inst.pg || 'Berilah tanda pada salah satu huruf a, b, c, atau d pada jawaban yang paling tepat!';
@@ -552,6 +556,7 @@ function renderQuestions(q) {
       const labels = ['A', 'B', 'C', 'D'];
       html += `<div class="q-card fade-in">
         <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        ${renderQImg(item.image)}
         <div class="q-options">${item.options.map((opt, oi) =>
           `<div class="q-opt${answers.pg[i] === oi ? ' selected' : ''}" onclick="selectPG(${i},${oi})" id="pg-${i}-${oi}">
             <span class="opt-badge">${labels[oi]}</span>
@@ -570,6 +575,7 @@ function renderQuestions(q) {
     q.isian.forEach((item, i) => {
       html += `<div class="q-card fade-in">
         <div class="q-text"><span class="q-num">${item.num}</span><span style="white-space:pre-line;">${esc(item.text)}</span></div>
+        ${renderQImg(item.image)}
         <div class="form-group" style="padding-left:40px;margin-bottom:0">
           <input type="text" placeholder="Tulis jawabanmu di sini..." value="${esc(answers.isian[i])}" oninput="answerIsian(${i},this.value)" id="isian-${i}">
         </div>
@@ -584,7 +590,8 @@ function renderQuestions(q) {
       <p style="font-size:.84rem;color:var(--muted);margin:-6px 0 12px;font-style:italic;">${esc(uraianCmd)}</p>`;
     q.uraian.forEach((item, i) => {
       html += `<div class="q-card fade-in">
-        <div class="q-text"><span class="q-num">${item.num}</span><span>${esc(item.text)}</span></div>
+        <div class="q-text"><span class="q-num">${item.num}</span><span style="white-space:pre-line;">${esc(item.text)}</span></div>
+        ${renderQImg(item.image)}
         <div class="form-group" style="padding-left:40px;margin-bottom:0">
           <textarea placeholder="Tulis jawabanmu di sini..." oninput="answerUraian(${i},this.value)" id="uraian-${i}">${esc(answers.uraian[i])}</textarea>
         </div>

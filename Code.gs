@@ -259,7 +259,8 @@ function handleGetExam(examId) {
       cleanQuestions.pg.push({
         num: questions.pg[p].num,
         text: questions.pg[p].text,
-        options: questions.pg[p].options
+        options: questions.pg[p].options,
+        image: questions.pg[p].image || ""
       });
     }
   }
@@ -269,7 +270,8 @@ function handleGetExam(examId) {
     for (var s = 0; s < questions.isian.length; s++) {
       cleanQuestions.isian.push({
         num: questions.isian[s].num,
-        text: questions.isian[s].text
+        text: questions.isian[s].text,
+        image: questions.isian[s].image || ""
       });
     }
   }
@@ -279,7 +281,8 @@ function handleGetExam(examId) {
     for (var u = 0; u < questions.uraian.length; u++) {
       cleanQuestions.uraian.push({
         num: questions.uraian[u].num,
-        text: questions.uraian[u].text
+        text: questions.uraian[u].text,
+        image: questions.uraian[u].image || ""
       });
     }
   }
@@ -698,6 +701,11 @@ function handleGetSubmissions(body) {
       ? Utilities.formatDate(row[0], TIMEZONE, "yyyy-MM-dd HH:mm:ss")
       : String(row[0]);
 
+    var detailKoreksi = null;
+    if (row.length > 16 && row[16]) {
+      try { detailKoreksi = JSON.parse(row[16]); } catch (e) {}
+    }
+
     submissions.push({
       rowIndex: r + 1,
       timestamp: ts,
@@ -712,7 +720,8 @@ function handleGetSubmissions(body) {
       manualIsianScore: row.length > 12 ? String(row[12] || "") : "",
       manualUraianScore: row.length > 13 ? String(row[13] || "") : "",
       nilaiAkhir: row.length > 14 ? String(row[14] || "") : "",
-      catatanGuru: row.length > 15 ? String(row[15] || "") : ""
+      catatanGuru: row.length > 15 ? String(row[15] || "") : "",
+      detailKoreksi: detailKoreksi
     });
   }
 
@@ -760,8 +769,8 @@ function handleSaveGrade(body) {
     return jsonResponse({ success: false, error: "Sheet jawaban tidak ditemukan" });
   }
 
-  // Pastikan header kolom penilaian ada di kolom 13-16 (M-P)
-  var headerRange = respSheet.getRange(1, 1, 1, 16);
+  // Pastikan header kolom penilaian ada di kolom 13-17 (M-Q)
+  var headerRange = respSheet.getRange(1, 1, 1, 17);
   var headers = headerRange.getValues()[0];
   if (!headers[9]) respSheet.getRange(1, 10).setValue("isianScore");
   if (!headers[10]) respSheet.getRange(1, 11).setValue("jawabanIsian");
@@ -770,12 +779,14 @@ function handleSaveGrade(body) {
   respSheet.getRange(1, 14).setValue("nilaiUraianGuru");
   respSheet.getRange(1, 15).setValue("nilaiAkhir");
   respSheet.getRange(1, 16).setValue("catatanGuru");
+  respSheet.getRange(1, 17).setValue("detailKoreksi");
 
   var rIdx = Number(body.rowIndex);
   respSheet.getRange(rIdx, 13).setValue(body.manualIsianScore !== undefined ? body.manualIsianScore : "");
   respSheet.getRange(rIdx, 14).setValue(body.manualUraianScore !== undefined ? body.manualUraianScore : "");
   respSheet.getRange(rIdx, 15).setValue(body.nilaiAkhir !== undefined ? body.nilaiAkhir : "");
   respSheet.getRange(rIdx, 16).setValue(body.catatanGuru || "");
+  respSheet.getRange(rIdx, 17).setValue(body.detailKoreksi ? JSON.stringify(body.detailKoreksi) : "");
 
   return jsonResponse({ success: true });
 }
